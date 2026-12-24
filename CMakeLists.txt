@@ -34,12 +34,12 @@ add_custom_command(
     DEPENDS ${CIRCUIT_FILES} cmake/EmbedCircuits.cmake
     VERBATIM)
 
-add_library(engine STATIC engine/Netlist.cpp ${CIRCUIT_HEADER})
+add_library(engine STATIC engine/Netlist.cpp engine/Solver.cpp ${CIRCUIT_HEADER})
 target_include_directories(engine PUBLIC ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/generated)
 target_link_libraries(engine PRIVATE rack_warnings)
 
 if(BUILD_TESTING)
-    add_executable(engine_tests tests/NetlistTests.cpp)
+    add_executable(engine_tests tests/NetlistTests.cpp tests/LinearSolverTests.cpp)
     target_link_libraries(engine_tests PRIVATE engine rack_warnings Catch2::Catch2WithMain)
     include(Catch)
     catch_discover_tests(engine_tests)
