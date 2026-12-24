@@ -16,8 +16,10 @@ Q31 o3 d29 p15 A1335
 R308 o3 g30 330k
 RPC3 o3 g30 {drive_ohms}
 C150 o3 g30 47p
-D36 g30 zz RD47
-D37 o3 zz RD47
+D36 g30 zz RD47F
+D36r zz g30 RD47R
+D37 o3 zz RD47F
+D37r zz o3 RD47R
 R309 g30 x3 1k
 C151 x3 0 0.22u
 R318 o3 o3b 470

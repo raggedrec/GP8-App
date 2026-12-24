@@ -49,7 +49,7 @@ TEST_CASE("reads both overdrive circuits completely") {
     const auto off = engine::parseNetlist(circuits::kOverdriveTurboOff, circuits::kModels);
     CHECK(count(off, 'R') == 17);
     CHECK(count(off, 'C') == 9);
-    CHECK(count(off, 'D') == 2);
+    CHECK(count(off, 'D') == 4);
     CHECK(off.params.size() == 2);
 }
 
@@ -61,10 +61,10 @@ TEST_CASE("connects parts, settings and models") {
     CHECK(off.params[static_cast<size_t>(opto.value.param)].name == "drive_ohms");
     CHECK(off.params[static_cast<size_t>(opto.value.param)].value == Approx(1.265e6));
 
-    const auto& zener = part(off, "D36");
+    const auto& zener = part(off, "D36r");
     REQUIRE(zener.model >= 0);
     CHECK(off.models[static_cast<size_t>(zener.model)].type == "d");
-    CHECK(off.models[static_cast<size_t>(zener.model)].values.at("nbv") == Approx(14.3));
+    CHECK(off.models[static_cast<size_t>(zener.model)].values.at("n") == Approx(14.3));
 
     const auto tone = engine::parseNetlist(circuits::kOverdriveTone, circuits::kModels);
     CHECK(count(tone, 'X') == 2);

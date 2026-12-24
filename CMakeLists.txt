@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 file(STRINGS VERSION RACK_VERSION LIMIT_COUNT 1)
-project(RackEight VERSION ${RACK_VERSION} LANGUAGES CXX)
+project(RackEight VERSION ${RACK_VERSION} LANGUAGES C CXX)
 
 option(BUILD_PLUGIN "Build the app and the plugin" ON)
 include(CTest)
@@ -38,8 +38,19 @@ add_library(engine STATIC engine/Netlist.cpp engine/Solver.cpp ${CIRCUIT_HEADER}
 target_include_directories(engine PUBLIC ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/generated)
 target_link_libraries(engine PRIVATE rack_warnings)
 
-add_library(unit STATIC unit/Controls.cpp)
-target_link_libraries(unit PUBLIC engine PRIVATE rack_warnings)
+# JUCE's modules have to be compiled into each program that uses them, so "unit" is a list of sources, not a library.
+set(UNIT_SOURCES ${CMAKE_SOURCE_DIR}/unit/Controls.cpp ${CMAKE_SOURCE_DIR}/unit/OverdriveUnit.cpp)
+get_target_property(OUR_WARNINGS rack_warnings INTERFACE_COMPILE_OPTIONS)
+set_source_files_properties(${UNIT_SOURCES} PROPERTIES COMPILE_OPTIONS "${OUR_WARNINGS}")
+add_library(unit INTERFACE)
+target_sources(unit INTERFACE ${UNIT_SOURCES})
+target_link_libraries(unit INTERFACE engine juce::juce_dsp)
+
+# For our own command-line programs. The plugin gets its settings from juce_add_plugin.
+add_library(unit_program INTERFACE)
+target_link_libraries(unit_program INTERFACE unit)
+target_compile_definitions(unit_program INTERFACE
+    JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 JUCE_STANDALONE_APPLICATION=1 JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
 
 if(BUILD_TESTING)
     add_executable(engine_tests tests/NetlistTests.cpp tests/LinearSolverTests.cpp tests/DeviceSolverTests.cpp)
@@ -47,7 +58,11 @@ if(BUILD_TESTING)
     include(Catch)
     catch_discover_tests(engine_tests)
 
-    add_executable(unit_tests tests/ControlsTests.cpp)
-    target_link_libraries(unit_tests PRIVATE unit rack_warnings Catch2::Catch2WithMain)
+    set(UNIT_TESTS tests/ControlsTests.cpp tests/RolandTests.cpp tests/ReferenceTests.cpp tests/PlayingTests.cpp)
+    set_source_files_properties(${UNIT_TESTS} PROPERTIES COMPILE_OPTIONS "${OUR_WARNINGS}")
+    add_executable(unit_tests ${UNIT_TESTS})
+    target_link_libraries(unit_tests PRIVATE unit_program Catch2::Catch2WithMain)
+    target_compile_definitions(unit_tests PRIVATE
+        REFERENCE_CSV="${CMAKE_SOURCE_DIR}/tests/reference/overdrive.csv")
     catch_discover_tests(unit_tests)
 endif()

@@ -121,4 +121,4 @@ C149, R307, R299, R305, R306, C145, C88, R154 and R155 are shared by both overdr
 | `VP`, `VM` | The +15 V and -15 V supplies | Service notes, pages 12 and 15 |
 | `K184` model | 2SK184GR | Middle of Toshiba's published range |
 | `A1335` model | 2SA1335GR | Middle of the GR gain grade |
-| `RD47` model | RD4.7ES zener | NEC data sheet D13935EJ6V0DS00, figure 1 |
+| `D36` with `D36r`, `D37` with `D37r` | One zener each, as two ordinary diodes back to back: `RD47F` for the forward direction, `RD47R` for the soft reverse breakdown | NEC data sheet D13935EJ6V0DS00, figure 1. ngspice's own zener passes nothing until 77 mV of reverse voltage and then jumps to 11 nA, which no real diode does and which upset the quiet harmonics |

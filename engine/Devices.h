@@ -24,21 +24,14 @@ inline Curve softExp(double volts, double scale) noexcept {
 }
 
 struct Diode {
-    double saturation, slopeVolts;                     // forward
-    double breakVolts, breakAmps, breakSlopeVolts;     // reverse breakdown
-    double breakAtZero;                                // removes the tiny current the breakdown term has at 0 V
+    double saturation, slopeVolts;
 
-    explicit Diode(const Model& m)
-        : saturation(m.values.at("is")), slopeVolts(m.values.at("n") * kThermalVolts), breakVolts(m.values.at("bv")),
-          breakAmps(m.values.at("ibv")), breakSlopeVolts(m.values.at("nbv") * kThermalVolts),
-          breakAtZero(std::exp(-breakVolts / breakSlopeVolts)) {}
+    explicit Diode(const Model& m) : saturation(m.values.at("is")), slopeVolts(m.values.at("n") * kThermalVolts) {}
 
     // Current from anode to cathode.
     Curve current(double volts) const noexcept {
-        const auto on = softExp(volts, slopeVolts);
-        const auto broken = softExp(-volts - breakVolts, breakSlopeVolts);
-        return {saturation * (on.value - 1.0) - breakAmps * (broken.value - breakAtZero),
-                saturation * on.slope + breakAmps * broken.slope};
+        const auto e = softExp(volts, slopeVolts);
+        return {saturation * (e.value - 1.0), saturation * e.slope};
     }
 };
 

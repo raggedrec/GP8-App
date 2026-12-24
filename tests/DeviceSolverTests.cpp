@@ -68,16 +68,18 @@ TEST_CASE("tone chip overloads") {
     CHECK(s.process(-1.0) == Approx(-0.5 * 0.315).epsilon(1e-6));
 }
 
+// The voltages are from NEC's curve for the RD4.7ES, data sheet D13935EJ6V0DS00, figure 1.
 TEST_CASE("zener curve") {
     struct Point { const char* resistor; double volts; };
     // Each resistor drops 3 V at 10 uA, 100 uA and 1 mA.
     for (const auto& p : {Point{"300k", 2.59}, Point{"30k", 3.44}, Point{"3k", 4.29}}) {
-        auto s = load(std::string("R1 in out ") + p.resistor + "\nD1 0 out RD47\n");
+        auto s = load(std::string("R1 in out ") + p.resistor + "\nD1 0 out RD47F\nD2 out 0 RD47R\n");
         CHECK(s.process(p.volts + 3.0) == Approx(p.volts).margin(0.03));
     }
     // Forward, it is an ordinary diode: 1 mA at about 0.65 V.
-    auto s = load("R1 in out 3k\nD1 out 0 RD47\n");
+    auto s = load("R1 in out 3k\nD1 out 0 RD47F\nD2 0 out RD47R\n");
     CHECK(s.process(3.65) == Approx(0.655).margin(0.01));
+    CHECK(std::abs(s.process(0.0)) < 1e-9);  // and it makes no current by itself
 }
 
 TEST_CASE("never gives up on hard playing") {

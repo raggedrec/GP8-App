@@ -25,6 +25,8 @@ DBM_VOLTS = 0.7746          # 0 dBm, RMS
 TEST_PEAK = 1.0954e-3       # -60 dBm sine, peak
 SETTLE = 0.2                # seconds before measuring
 CYCLES = 10                 # cycles measured
+MOST_STEP = 2.5e-6          # seconds
+LEAST_STEP = 0.5e-6
 
 SETTINGS = [(0, 0), (50, 50), (100, 100)]               # TONE, DRIVE
 FREQUENCIES = [40, 82, 200, 1000, 3000, 6000, 12000]
@@ -78,8 +80,8 @@ def run(turbo, tone, drive, source, step, stop, start):
         + place("overdrive_tone.cir", "c_", "n3", "n4", {"treble_vc": treble_vc(tone)})
         + "Ebuf2 n5 0 n4 0 1\n"
         + place("send.cir", "d_", "n5", "send")
-        + ".options reltol=1e-4\n.save v(send)\n.control\n"
-        + f"tran {step:g} {stop:g} {start:g} {step:g}\nwrdata out v(send)\nquit\n.endc\n.end\n"
+        + ".options reltol=1e-6 vntol=1e-8 abstol=1e-13 trtol=1000\n.save v(send)\n.control\n"
+        + f"tran {step:g} {stop:g} {start:g} {step:g}\nset numdgt=12\nwrdata out v(send)\nquit\n.endc\n.end\n"
     )
     if "{" in deck.split(".control")[0]:
         sys.exit("a circuit setting was left empty")
@@ -102,7 +104,9 @@ def average(times, values):
 
 
 def sine(turbo, tone, drive, hz, peak):
-    step = 1 / hz / (200 if hz <= 3000 else 100)
+    # Coarser steps than this put noise on the quiet harmonics, 50 to 60 dB below the note.
+    # The top note has no harmonics below 20 kHz to protect.
+    step = 1 / hz / 100 if 2 * hz > 20000 else max(LEAST_STEP, min(MOST_STEP, 1 / hz / 667))
     return run(turbo, tone, drive, f"SIN(0 {peak:g} {hz:g})", step, SETTLE + CYCLES / hz, SETTLE)
 
 
