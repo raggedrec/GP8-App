@@ -40,4 +40,4 @@ With ngspice installed, this checks the circuit files against Roland's published
 python3 tools/make_reference.py --check
 ```
 
-The Mac and Windows downloads are built on GitHub whenever `VERSION` changes. JUCE has its own licence: see <https://juce.com/get-juce/>.
+The Mac and Windows downloads are built on GitHub whenever `VERSION.txt` changes. JUCE has its own licence: see <https://juce.com/get-juce/>.

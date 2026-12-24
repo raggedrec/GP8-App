@@ -1,10 +1,10 @@
-# Builds the Mac and Windows downloads. Runs only when VERSION changes, because Mac time costs ten times as much as
+# Builds the Mac and Windows downloads. Runs only when VERSION.txt changes, because Mac time costs ten times as much as
 # Linux time on a private repository.
 name: Apps
 
 on:
   push:
-    paths: [VERSION]
+    paths: [VERSION.txt]
   workflow_dispatch:
 
 permissions:

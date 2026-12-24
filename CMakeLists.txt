@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 
-file(STRINGS VERSION RACK_VERSION LIMIT_COUNT 1)
+# Not called VERSION: Macs and Windows ignore case, and would take it for the C++ header <version>.
+file(STRINGS VERSION.txt RACK_VERSION LIMIT_COUNT 1)
 project(RackEight VERSION ${RACK_VERSION} LANGUAGES C CXX)
 
 option(BUILD_PLUGIN "Build the app and the plugin" ON)
@@ -82,7 +83,7 @@ if(BUILD_PLUGIN)
         endif()
         set(BRAND_${key} "${CMAKE_MATCH_1}")
     endforeach()
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS plugin/Branding.h VERSION)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS plugin/Branding.h VERSION.txt)
 
     juce_add_plugin(RackEight
         PRODUCT_NAME "${BRAND_ProductName}"
