@@ -1,6 +1,7 @@
 #include "plugin/PluginProcessor.h"
 
 #include "plugin/Branding.h"
+#include "plugin/RackEditor.h"
 #include "unit/UnitSettings.h"
 
 #include <algorithm>
@@ -173,6 +174,6 @@ void RackProcessor::setStateInformation(const void* data, int size) {
         params.replaceState(juce::ValueTree::fromXml(*xml));
 }
 
-juce::AudioProcessorEditor* RackProcessor::createEditor() { return new juce::GenericAudioProcessorEditor(*this); }
+juce::AudioProcessorEditor* RackProcessor::createEditor() { return new RackEditor(*this); }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new RackProcessor(); }

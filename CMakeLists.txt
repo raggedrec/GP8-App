@@ -93,15 +93,17 @@ if(BUILD_PLUGIN)
         AU_MAIN_TYPE kAudioUnitType_Effect
         MICROPHONE_PERMISSION_ENABLED TRUE
         MICROPHONE_PERMISSION_TEXT "${BRAND_ProductName} needs your guitar input.")
-    set(PLUGIN_SOURCES plugin/PluginProcessor.cpp)
+    set(PLUGIN_SOURCES plugin/PluginProcessor.cpp plugin/RackEditor.cpp plugin/DotMatrix.cpp)
     set_source_files_properties(${PLUGIN_SOURCES} PROPERTIES COMPILE_OPTIONS "${OUR_WARNINGS}")
     target_sources(RackEight PRIVATE ${PLUGIN_SOURCES})
     target_compile_definitions(RackEight PUBLIC
         JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_JACK=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
-    target_link_libraries(RackEight PRIVATE unit juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags)
+    juce_add_binary_data(PanelFont SOURCES plugin/fonts/Inter-SemiBold.otf)
+    set_target_properties(PanelFont PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_link_libraries(RackEight PRIVATE unit PanelFont juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags)
 
     if(BUILD_TESTING)
-        set(PLUGIN_TESTS tests/ProcessorTests.cpp)
+        set(PLUGIN_TESTS tests/ProcessorTests.cpp tests/PanelTests.cpp)
         set_source_files_properties(${PLUGIN_TESTS} PROPERTIES COMPILE_OPTIONS "${OUR_WARNINGS}")
         add_executable(plugin_tests ${PLUGIN_TESTS})
         target_link_libraries(plugin_tests PRIVATE RackEight engine Catch2::Catch2WithMain)
