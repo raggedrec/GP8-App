@@ -11,10 +11,14 @@ namespace {
 
 constexpr double kUnknown = std::numeric_limits<double>::quiet_NaN();
 constexpr double kLeak = 1e-12;  // siemens to ground at rest, for nodes that only a capacitor would hold
+constexpr double kFirstLeak = 1e-2;  // siemens from every node to ground, where the search for the resting state starts
+constexpr int kMostLeakSteps = 100;
+constexpr int kSettlePasses = 100;  // the first steps have a long way to go
 
-constexpr double kMostMove = 0.3;     // volts any node may move in one pass
 constexpr double kCloseEnough = 1e-4;  // volts. Each pass squares the error, so what is left is over 150 dB down
-constexpr int kMostPasses = 60;
+constexpr int kMostPasses = 12;       // before a sample is split into smaller steps. Most need two or three
+constexpr int kMostSteps = 60;
+constexpr double kSmallestStep = 1e-4;  // of a sample
 
 // Used by prepare() only. Solves the size x size system in m, overwriting the "columns" columns to its right with the answers.
 bool eliminateDense(double* m, size_t size, size_t columns) {
@@ -376,9 +380,9 @@ void Solver::placeParts() {
         const double value = param >= 0 ? net.params[static_cast<size_t>(param)].value : e.value.number;
         const auto* model = e.model >= 0 ? &net.models[static_cast<size_t>(e.model)] : nullptr;
         switch (e.kind) {
-            case 'J': jfets.push_back({place({n[0], n[1], n[2]}), place({n[2], n[1], n[0]}), Jfet(*model)}); break;
-            case 'Q': pnps.push_back({place({n[0], n[1], n[2]}), Pnp(*model)}); break;
-            case 'D': diodes.push_back({place({n[0], n[1]}), Diode(*model)}); break;
+            case 'J': jfets.push_back({place({n[0], n[1], n[2]}), Jfet(*model), 0.0, 0.0}); break;
+            case 'Q': pnps.push_back({place({n[0], n[1], n[2]}), Pnp(*model), 0.0, 0.0}); break;
+            case 'D': diodes.push_back({place({n[0], n[1]}), Diode(*model), 0.0}); break;
             case 'X': chips.push_back({place({n[0], n[1]}), param, ToneChip::gain(value), 0}); break;
             case 'R':
                 if (param >= 0)
@@ -453,14 +457,12 @@ void Solver::prepare(double sampleRate) {
             state[columns + n] = known[n];
     lastMemory.assign(caps, 0.0);
     before.assign(k, 0.0);
-    right.assign(k, 0.0);
+    for (auto* list : {&right, &rightBefore, &goal, &reached})
+        list->assign(k, 0.0);
     residual.assign(k + 1, 0.0);
     inverse.assign(k, 0.0);
 
-    // Find the resting state from nothing: tie every node to ground, then let go in steps.
-    for (double leak = 1e-2; leak > kLeak; leak *= 0.1)
-        solveKept(kResting, 1000, leak);
-    if (!solveKept(kResting, 1000))
+    if (!settle())
         throw std::runtime_error("the circuit has no resting state");
     restVolts.assign(state.begin(), state.begin() + static_cast<std::ptrdiff_t>(k));
     reset();
@@ -468,42 +470,45 @@ void Solver::prepare(double sampleRate) {
 }
 
 // Adds what each device passes at the present voltages, and how steeply that changes.
-void Solver::addDevices() noexcept {
+bool Solver::addDevices() noexcept {
     const double* v = state.data();
     double* m = matrix.data();
     double* f = residual.data();
-    for (const auto& j : jfets) {
-        // The channel works the same both ways round, so call the lower end the source.
-        const auto& at = v[j.normal.volts[0]] < v[j.normal.volts[2]] ? j.swapped : j.normal;
-        const double top = v[at.volts[0]], gate = v[at.volts[1]], bottom = v[at.volts[2]];
-        const auto channel = j.device.channel(gate - bottom, top - bottom);
-        const double sum = channel.perGateVolt + channel.perDrainVolt;
-        f[at.row[0]] += channel.amps;
-        f[at.row[2]] -= channel.amps;
-        m[at.matrix[0][0]] += channel.perDrainVolt;
-        m[at.matrix[0][1]] += channel.perGateVolt;
-        m[at.matrix[0][2]] -= sum;
-        m[at.matrix[2][0]] -= channel.perDrainVolt;
-        m[at.matrix[2][1]] -= channel.perGateVolt;
-        m[at.matrix[2][2]] += sum;
-        for (const int end : {2, 0}) {
-            const double forward = gate - v[at.volts[end]];
-            if (forward <= 0.0)
-                continue;
-            const auto i = j.device.gate(forward);
-            f[at.row[1]] += i.value;
-            f[at.row[end]] -= i.value;
-            m[at.matrix[1][1]] += i.slope;
-            m[at.matrix[1][end]] -= i.slope;
-            m[at.matrix[end][1]] -= i.slope;
-            m[at.matrix[end][end]] += i.slope;
-        }
+    bool exact = true;
+    const auto workOutAt = [&exact](const auto& part, double volts, double& last) {
+        last = part.limit(volts, last);
+        exact = exact && std::abs(last - volts) < kCloseEnough;
+    };
+    for (auto& j : jfets) {
+        const auto& at = j.at;
+        const double gate = v[at.volts[1]], toSource = gate - v[at.volts[2]], toDrain = gate - v[at.volts[0]];
+        workOutAt(j.device, toSource, j.lastSource);
+        workOutAt(j.device, toDrain, j.lastDrain);
+        const auto channel = j.device.channel(j.lastSource, j.lastDrain);
+        const auto source = j.device.gate.line(toSource, j.lastSource);
+        const auto drain = j.device.gate.line(toDrain, j.lastDrain);
+        const double amps = channel.amps + channel.perSourceSide * (toSource - j.lastSource) +
+                            channel.perDrainSide * (toDrain - j.lastDrain);
+        f[at.row[0]] += amps - drain.value;
+        f[at.row[1]] += drain.value + source.value;
+        f[at.row[2]] -= amps + source.value;
+        m[at.matrix[0][0]] += drain.slope - channel.perDrainSide;
+        m[at.matrix[0][1]] += channel.perSourceSide + channel.perDrainSide - drain.slope;
+        m[at.matrix[0][2]] -= channel.perSourceSide;
+        m[at.matrix[1][0]] -= drain.slope;
+        m[at.matrix[1][1]] += drain.slope + source.slope;
+        m[at.matrix[1][2]] -= source.slope;
+        m[at.matrix[2][0]] += channel.perDrainSide;
+        m[at.matrix[2][1]] -= channel.perSourceSide + channel.perDrainSide + source.slope;
+        m[at.matrix[2][2]] += channel.perSourceSide + source.slope;
     }
-    for (const auto& q : pnps) {
+    for (auto& q : pnps) {
         const auto& at = q.at;
-        const double base = v[at.volts[1]];
-        const auto forward = q.device.intoBase(v[at.volts[2]] - base);
-        const auto reverse = q.device.intoBase(v[at.volts[0]] - base);
+        const double base = v[at.volts[1]], emitterBase = v[at.volts[2]] - base, collectorBase = v[at.volts[0]] - base;
+        workOutAt(q.device.junction, emitterBase, q.lastEmitter);
+        workOutAt(q.device.junction, collectorBase, q.lastCollector);
+        const auto forward = q.device.junction.line(emitterBase, q.lastEmitter);
+        const auto reverse = q.device.junction.line(collectorBase, q.lastCollector);
         // Each junction feeds the base a little and the far end a lot.
         const double forwardBase = 1.0 / q.device.forwardGain, reverseBase = 1.0 / q.device.reverseGain;
         const double collector = reverse.value * (1.0 + reverseBase) - forward.value;
@@ -523,9 +528,11 @@ void Solver::addDevices() noexcept {
         m[at.matrix[1][2]] -= ce + ee;
         m[at.matrix[1][1]] += cc + ce + ee + ec;
     }
-    for (const auto& d : diodes) {
+    for (auto& d : diodes) {
         const auto& at = d.at;
-        const auto i = d.device.current(v[at.volts[0]] - v[at.volts[1]]);
+        const double volts = v[at.volts[0]] - v[at.volts[1]];
+        workOutAt(d.device.junction, volts, d.last);
+        const auto i = d.device.junction.line(volts, d.last);
         f[at.row[0]] += i.value;
         f[at.row[1]] -= i.value;
         m[at.matrix[0][0]] += i.slope;
@@ -543,6 +550,21 @@ void Solver::addDevices() noexcept {
             m[x.at.matrix[1][0]] -= x.gain / ToneChip::kInputOhms;
         }
     }
+    return exact;
+}
+
+void Solver::forgetPasses() noexcept {
+    const double* v = state.data();
+    for (auto& j : jfets) {
+        j.lastSource = v[j.at.volts[1]] - v[j.at.volts[2]];
+        j.lastDrain = v[j.at.volts[1]] - v[j.at.volts[0]];
+    }
+    for (auto& q : pnps) {
+        q.lastEmitter = v[q.at.volts[2]] - v[q.at.volts[1]];
+        q.lastCollector = v[q.at.volts[0]] - v[q.at.volts[1]];
+    }
+    for (auto& d : diodes)
+        d.last = v[d.at.volts[0]] - v[d.at.volts[1]];
 }
 
 bool Solver::chipsStayed() const noexcept {
@@ -576,13 +598,9 @@ bool Solver::eliminate() noexcept {
     return true;
 }
 
-// Newton's method: treat every device as a straight line at the present guess, solve, and repeat. "state" holds the
-// guess on entry and the answer on exit. If there is none, it goes back to the voltages in "before".
-bool Solver::solveKept(Mode mode, int mostPasses, double leak) noexcept {
+void Solver::sumSources(Mode mode) noexcept {
     const size_t k = kept.size();
-    if (k == 0)
-        return true;
-    double* v = state.data();
+    const double* v = state.data();
     for (size_t i = 0; i < k; ++i)
         right[i] = sources[mode].sum(i, v);
     for (const auto& part : variables) {  // the ends that go to a supply or the input
@@ -592,7 +610,80 @@ bool Solver::solveKept(Mode mode, int mostPasses, double leak) noexcept {
             if (part.at.row[1 - end] == static_cast<int>(k) && part.at.row[end] != static_cast<int>(k))
                 right[static_cast<size_t>(part.at.row[end])] += part.conductance * v[part.at.volts[1 - end]];
     }
+}
 
+// "state" holds the guess on entry and the answer on exit. If there is none, it goes back to the voltages in "before".
+bool Solver::solveKept() noexcept {
+    if (kept.empty())
+        return true;
+    sumSources(kRunning);
+    if (tryPasses(kRunning, kMostPasses) || solveInSteps()) {
+        std::copy(right.begin(), right.end(), rightBefore.begin());
+        return true;
+    }
+    std::copy(before.begin(), before.end(), state.begin());
+    forgetPasses();
+    ++counts.unsolved;
+    return false;
+}
+
+// When the circuit snaps from one state to another, the last voltages are too far from the next ones to find them in
+// one go. So walk there: move the sources a part of the way, solve, and carry on from that solution.
+bool Solver::solveInSteps() noexcept {
+    const auto k = static_cast<std::ptrdiff_t>(kept.size());
+    std::copy(right.begin(), right.end(), goal.begin());
+    std::copy(before.begin(), before.end(), reached.begin());
+    double done = 0.0, step = 0.25;
+    for (int tries = 0; tries < kMostSteps && step >= kSmallestStep; ++tries) {
+        const double to = std::min(1.0, done + step);
+        for (size_t i = 0; i < right.size(); ++i)
+            right[i] = rightBefore[i] + to * (goal[i] - rightBefore[i]);
+        std::copy(reached.begin(), reached.end(), state.begin());
+        forgetPasses();
+        if (!tryPasses(kRunning, kMostPasses)) {
+            step *= 0.25;
+            continue;
+        }
+        if (to >= 1.0)
+            return true;
+        std::copy(state.begin(), state.begin() + k, reached.begin());
+        done = to;
+        step *= 2.0;
+    }
+    return false;
+}
+
+// Tries from the voltages in "state" first. If that fails it starts from nothing: every node is tied to ground through
+// a resistor, which is then let go in steps, as small as they need to be.
+bool Solver::settle() noexcept {
+    const auto k = static_cast<std::ptrdiff_t>(kept.size());
+    sumSources(kResting);
+    forgetPasses();
+    if (kept.empty() || tryPasses(kResting, kSettlePasses))
+        return true;
+    std::fill(reached.begin(), reached.end(), 0.0);
+    double leak = kFirstLeak, step = 0.1;
+    for (int tries = 0; tries < kMostLeakSteps; ++tries) {
+        std::copy(reached.begin(), reached.end(), state.begin());
+        forgetPasses();
+        if (tryPasses(kResting, kSettlePasses, leak)) {
+            if (leak <= 0.0)
+                return true;
+            std::copy(state.begin(), state.begin() + k, reached.begin());
+            leak = leak > kLeak ? leak * step : 0.0;
+        } else {
+            leak = std::max(leak, kLeak) / step;  // back to the last one that worked, then a smaller step
+            step = std::sqrt(step);
+            leak *= step;
+        }
+    }
+    return false;
+}
+
+// Newton's method: treat every device as a straight line at the present guess, solve, and repeat.
+bool Solver::tryPasses(Mode mode, int mostPasses, double leak) noexcept {
+    const size_t k = kept.size();
+    double* v = state.data();
     const bool onlyChips = jfets.empty() && pnps.empty() && diodes.empty();
     for (int pass = 0; pass < mostPasses; ++pass) {
         ++counts.passes;
@@ -604,24 +695,22 @@ bool Solver::solveKept(Mode mode, int mostPasses, double leak) noexcept {
         if (leak > 0.0)
             for (const auto& p : pivots)
                 matrix[static_cast<size_t>(p.diagonal)] += leak;
-        addDevices();
+        const bool exact = addDevices();
         if (!eliminate())
-            break;
+            return false;
         double largest = 0.0;
         for (size_t i = 0; i < k; ++i) {
-            const double move = residual[i];
-            if (!(std::abs(move) <= largest))  // written this way round so that NaN never counts as solved
-                largest = std::abs(move);
-            v[i] -= std::clamp(move, -kMostMove, kMostMove);
+            if (!std::isfinite(residual[i]))
+                return false;
+            largest = std::max(largest, std::abs(residual[i]));
+            v[i] -= residual[i];
         }
-        if (largest < kCloseEnough)
+        if (largest < kCloseEnough && exact)
             return true;
         // Without curved parts, one pass is exact unless a tone chip went into or out of overload.
-        if (onlyChips && largest <= kMostMove && chipsStayed())
+        if (onlyChips && chipsStayed())
             return true;
     }
-    std::copy(before.begin(), before.end(), v);
-    ++counts.unsolved;
     return false;
 }
 
@@ -630,11 +719,16 @@ void Solver::reset() noexcept {
     std::copy(restVolts.begin(), restVolts.end(), state.begin());
     std::copy(restVolts.begin(), restVolts.end(), before.begin());
     std::fill_n(state.begin() + static_cast<std::ptrdiff_t>(k), caps + 1, 0.0);  // capacitor memory and the input
-    solveKept(kResting, 1000);  // the settings may have changed since prepare()
+    if (!settle()) {  // the settings may have changed since prepare()
+        std::copy(restVolts.begin(), restVolts.end(), state.begin());
+        ++counts.unsolved;
+    }
     std::copy_n(state.begin(), k, before.begin());
     for (size_t i = 0; i < caps; ++i)
         lastMemory[i] = capacitors[i].conductance * drops[kResting].sum(i, state.data());
     std::copy(lastMemory.begin(), lastMemory.end(), state.begin() + static_cast<std::ptrdiff_t>(k));
+    sumSources(kRunning);
+    std::copy(right.begin(), right.end(), rightBefore.begin());
 }
 
 double Solver::process(double inputVolts) noexcept {
@@ -648,7 +742,7 @@ double Solver::process(double inputVolts) noexcept {
         v[i] = 2.0 * now - before[i];
         before[i] = now;
     }
-    solveKept(kRunning, kMostPasses);
+    solveKept();
     const double out = output.sum(0, v);
     // Work out every capacitor's next memory before replacing any, because each depends on all the others.
     for (size_t i = 0; i < caps; ++i)

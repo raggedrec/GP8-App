@@ -34,6 +34,34 @@ TEST_CASE("resting voltages, Turbo OFF") {
     CHECK(s.nodeVoltage("s3") == Approx(0.440).margin(0.005));
 }
 
+// Not from ngspice. A music program can start the circuit with DRIVE anywhere, and move DRIVE while it sleeps.
+TEST_CASE("finds its resting state at every DRIVE setting") {
+    for (const auto& [circuit, node] : {std::pair{circuits::kOverdriveTurboOn, "o1"}, std::pair{circuits::kOverdriveTurboOff, "o3"}}) {
+        Solver moved(parseNetlist(circuit, circuits::kModels));
+        moved.prepare(kRate);
+        const int drive = moved.param("drive_ohms");
+        double last = 0.0;
+        for (int i = 0; i <= 350; ++i) {
+            const double ohms = std::pow(10.0, 3.5 + 0.01 * i);
+            CAPTURE(node, ohms);
+            Solver s(parseNetlist(circuit, circuits::kModels));
+            s.setParam(drive, ohms);
+            REQUIRE_NOTHROW(s.prepare(kRate));
+            const double rest = s.nodeVoltage(node);
+            if (i > 0)
+                CHECK(rest == Approx(last).margin(0.05));  // no sudden jump to a different state
+            last = rest;
+            // The same from the far end of DRIVE, without preparing again.
+            moved.setParam(drive, i % 2 == 0 ? 3162.0 : 1e7);
+            moved.reset();
+            moved.setParam(drive, ohms);
+            moved.reset();
+            CHECK(moved.nodeVoltage(node) == Approx(rest).margin(0.001));
+        }
+        CHECK(moved.stats().unsolved == 0);
+    }
+}
+
 TEST_CASE("quiet gain, Turbo ON") {
     auto s = load(circuits::kOverdriveTurboOn);
     CHECK(gainDb(s, kRate, 100, 1e-4) == Approx(21.54).margin(0.2));
@@ -82,20 +110,46 @@ TEST_CASE("zener curve") {
     CHECK(std::abs(s.process(0.0)) < 1e-9);  // and it makes no current by itself
 }
 
+// INPUT LEVEL can send either circuit more than 30 V. The output transistor of the Turbo OFF circuit then swings from
+// one supply to the other within a sample.
 TEST_CASE("never gives up on hard playing") {
-    for (const auto circuit : {circuits::kOverdriveTurboOn, circuits::kOverdriveTurboOff}) {
-        auto s = load(circuit);
-        double largest = 0.0;
-        bool finite = true;
-        for (int i = 0; i < 3 * static_cast<int>(kRate); ++i) {
-            const double y = s.process(10.0 * std::sin(2.0 * std::numbers::pi * 110.0 * i / kRate));
-            finite = finite && std::isfinite(y);
-            largest = std::max(largest, std::abs(y));
+    for (const auto circuit : {circuits::kOverdriveTurboOn, circuits::kOverdriveTurboOff})
+        for (const double hz : {110.0, 1000.0, 5000.0})
+            for (const double peak : {10.0, 24.0, 55.0}) {
+                CAPTURE(circuit == circuits::kOverdriveTurboOn, hz, peak);
+                auto s = load(circuit);
+                double largest = 0.0;
+                bool finite = true;
+                for (int i = 0; i < static_cast<int>(kRate) / 4; ++i) {
+                    const double y = s.process(peak * std::sin(2.0 * std::numbers::pi * hz * i / kRate));
+                    finite = finite && std::isfinite(y);
+                    largest = std::max(largest, std::abs(y));
+                }
+                CHECK(finite);
+                CHECK(largest < 20.0);
+                CHECK(largest > 0.1);
+                CHECK(s.stats().unsolved == 0);
+                // Giving up costs 60 tries. A sample may need many, but a run of them must stay affordable.
+                CHECK(static_cast<double>(s.stats().passes) / static_cast<double>(s.stats().samples) < 15.0);
+            }
+}
+
+// The expected values come from the same circuit solved in steps eight times finer.
+TEST_CASE("very loud notes are as loud as they should be") {
+    const auto level = [](double rate, double hz, double peak) {
+        Solver s(parseNetlist(circuits::kOverdriveTurboOff, circuits::kModels));
+        s.prepare(rate);
+        std::vector<double> out;
+        for (int i = 0; i < static_cast<int>(rate * 0.06); ++i) {
+            const double y = s.process(peak * std::sin(2.0 * std::numbers::pi * hz * i / rate));
+            if (i >= static_cast<int>(rate * 0.03))
+                out.push_back(y);
         }
-        CHECK(finite);
-        CHECK(largest < 20.0);
-        CHECK(largest > 0.1);
-        CHECK(s.stats().unsolved == 0);
+        return toDb(rms(out));
+    };
+    for (const auto& [hz, peak] : {std::pair{1000.0, 30.0}, std::pair{2000.0, 24.0}, std::pair{5000.0, 12.0}}) {
+        CAPTURE(hz, peak);
+        CHECK(level(kRate, hz, peak) == Approx(level(8.0 * kRate, hz, peak)).margin(0.3));
     }
 }
 
@@ -106,5 +160,17 @@ TEST_CASE("an invalid sample counts as unsolved and reset recovers") {
     CHECK(s.stats().unsolved == 1);
     s.reset();
     CHECK(gainDb(s, kRate, 1000, 1e-4) == Approx(43.36).margin(0.2));
+    CHECK(s.stats().unsolved == 1);
+}
+
+// Not from ngspice. One bad voltage used to be hidden by a good one further down the list.
+TEST_CASE("an invalid voltage is reported wherever it is in the circuit") {
+    auto s = load("VP p 0 5\nR1 in a 1k\nD1 a 0 RD47F\nR2 p out 1k\nD2 out 0 RD47F\n");
+    s.process(0.1);
+    s.process(std::nan(""));
+    CHECK(s.stats().unsolved == 1);
+    s.reset();
+    s.process(0.1);
+    CHECK(s.nodeVoltage("a") == Approx(0.1).margin(0.001));
     CHECK(s.stats().unsolved == 1);
 }

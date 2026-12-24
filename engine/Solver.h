@@ -63,9 +63,10 @@ private:
         int row[Legs];
         int matrix[Legs][Legs];
     };
-    struct JfetPart { Place<3> normal, swapped; Jfet device; };  // drain, gate, source; and source, gate, drain
-    struct PnpPart { Place<3> at; Pnp device; };                 // collector, base, emitter
-    struct DiodePart { Place<2> at; Diode device; };             // anode, cathode
+    // The last voltages are those the part was worked out at on the last pass. See Junction in Devices.h.
+    struct JfetPart { Place<3> at; Jfet device; double lastSource, lastDrain; };        // drain, gate, source
+    struct PnpPart { Place<3> at; Pnp device; double lastEmitter, lastCollector; };     // collector, base, emitter
+    struct DiodePart { Place<2> at; Diode device; double last; };                       // anode, cathode
     struct ChipPart { Place<2> at; int param; double gain; int overload; };  // in, out
     struct VariablePart { Place<2> at; int param; bool isCapacitor; double conductance; size_t capacitor; };
 
@@ -82,8 +83,13 @@ private:
     void applyVariables() noexcept;
 
     enum Mode { kRunning, kResting };
-    bool solveKept(Mode mode, int mostPasses, double leak = 0.0) noexcept;
-    void addDevices() noexcept;
+    void sumSources(Mode mode) noexcept;  // fills "right"
+    bool solveKept() noexcept;
+    bool solveInSteps() noexcept;
+    bool settle() noexcept;  // finds the resting state
+    bool tryPasses(Mode mode, int mostPasses, double leak = 0.0) noexcept;
+    bool addDevices() noexcept;  // false if any part had to be worked out away from its actual voltage
+    void forgetPasses() noexcept;  // takes the voltages in "state" as the last ones every part was worked out at
     bool chipsStayed() const noexcept;
     bool eliminate() noexcept;  // leaves the moves in "residual"
 
@@ -118,7 +124,8 @@ private:
     std::vector<double> state;                   // see Reduced. The supply voltages follow after the 1
     std::vector<double> lastMemory;              // the capacitor memory that the last solution used
     std::vector<double> before, restVolts;       // the kept nodes, one sample ago and settled
-    std::vector<double> right, residual, inverse;
+    std::vector<double> right, residual, inverse;  // right: the current that the sources push into each kept node
+    std::vector<double> rightBefore, goal, reached;  // for solveInSteps() and settle()
     Stats counts;
 };
 
