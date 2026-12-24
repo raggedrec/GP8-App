@@ -8,13 +8,6 @@ using Catch::Approx;
 using unit::OverdriveKnobs;
 
 namespace {
-double largestStep(const std::vector<double>& x) {
-    double largest = 0.0;
-    for (size_t i = 1; i < x.size(); ++i)
-        largest = std::max(largest, std::abs(x[i] - x[i - 1]));
-    return largest;
-}
-
 void checkNoClick(const OverdriveKnobs& from, const OverdriveKnobs& to) {
     const auto note = sine(200, 0.1);
     Rig rig(from);

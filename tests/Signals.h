@@ -35,6 +35,14 @@ inline double rms(const std::vector<double>& x) {
     return std::sqrt(sum / static_cast<double>(x.size()));
 }
 
+// The biggest jump between neighbouring samples. A click shows up as a jump the music does not have.
+inline double largestStep(const std::vector<double>& x) {
+    double largest = 0.0;
+    for (size_t i = 1; i < x.size(); ++i)
+        largest = std::max(largest, std::abs(x[i] - x[i - 1]));
+    return largest;
+}
+
 // Gain of a circuit for a sine, after 0.3 s to settle. Measures 0.1 s, so hz must be a multiple of 10.
 inline double gainDb(engine::Solver& solver, double sampleRate, double hz, double peak) {
     solver.reset();

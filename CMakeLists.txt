@@ -37,6 +37,7 @@ add_custom_command(
 add_library(engine STATIC engine/Netlist.cpp engine/Solver.cpp ${CIRCUIT_HEADER})
 target_include_directories(engine PUBLIC ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/generated)
 target_link_libraries(engine PRIVATE rack_warnings)
+set_target_properties(engine PROPERTIES POSITION_INDEPENDENT_CODE ON)  # it goes inside the plugin
 
 # JUCE's modules have to be compiled into each program that uses them, so "unit" is a list of sources, not a library.
 set(UNIT_SOURCES ${CMAKE_SOURCE_DIR}/unit/Controls.cpp ${CMAKE_SOURCE_DIR}/unit/OverdriveUnit.cpp)
@@ -69,3 +70,43 @@ endif()
 
 add_executable(bench tools/bench.cpp)
 target_link_libraries(bench PRIVATE unit_program)
+
+if(BUILD_PLUGIN)
+    # The name and the codes come from Branding.h, so there is one place to change them.
+    file(READ plugin/Branding.h BRANDING)
+    foreach(key ProductName CompanyName BundleId ManufacturerCode PluginCode)
+        if(NOT BRANDING MATCHES "k${key} = \"([^\"]+)\"")
+            message(FATAL_ERROR "plugin/Branding.h has no k${key}")
+        endif()
+        set(BRAND_${key} "${CMAKE_MATCH_1}")
+    endforeach()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS plugin/Branding.h VERSION)
+
+    juce_add_plugin(RackEight
+        PRODUCT_NAME "${BRAND_ProductName}"
+        COMPANY_NAME "${BRAND_CompanyName}"
+        BUNDLE_ID "${BRAND_BundleId}"
+        PLUGIN_MANUFACTURER_CODE ${BRAND_ManufacturerCode}
+        PLUGIN_CODE ${BRAND_PluginCode}
+        FORMATS Standalone VST3 AU
+        VST3_CATEGORIES Fx Distortion
+        AU_MAIN_TYPE kAudioUnitType_Effect
+        MICROPHONE_PERMISSION_ENABLED TRUE
+        MICROPHONE_PERMISSION_TEXT "${BRAND_ProductName} needs your guitar input.")
+    set(PLUGIN_SOURCES plugin/PluginProcessor.cpp)
+    set_source_files_properties(${PLUGIN_SOURCES} PROPERTIES COMPILE_OPTIONS "${OUR_WARNINGS}")
+    target_sources(RackEight PRIVATE ${PLUGIN_SOURCES})
+    target_compile_definitions(RackEight PUBLIC
+        JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_JACK=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+    target_link_libraries(RackEight PRIVATE unit juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags)
+
+    if(BUILD_TESTING)
+        set(PLUGIN_TESTS tests/ProcessorTests.cpp)
+        set_source_files_properties(${PLUGIN_TESTS} PROPERTIES COMPILE_OPTIONS "${OUR_WARNINGS}")
+        add_executable(plugin_tests ${PLUGIN_TESTS})
+        target_link_libraries(plugin_tests PRIVATE RackEight engine Catch2::Catch2WithMain)
+        target_include_directories(plugin_tests PRIVATE $<TARGET_PROPERTY:RackEight,INCLUDE_DIRECTORIES>)
+        target_compile_definitions(plugin_tests PRIVATE $<TARGET_PROPERTY:RackEight,COMPILE_DEFINITIONS>)
+        catch_discover_tests(plugin_tests)
+    endif()
+endif()
