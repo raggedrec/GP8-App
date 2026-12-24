@@ -39,7 +39,7 @@ target_include_directories(engine PUBLIC ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}
 target_link_libraries(engine PRIVATE rack_warnings)
 
 if(BUILD_TESTING)
-    add_executable(engine_tests tests/NetlistTests.cpp tests/LinearSolverTests.cpp)
+    add_executable(engine_tests tests/NetlistTests.cpp tests/LinearSolverTests.cpp tests/DeviceSolverTests.cpp)
     target_link_libraries(engine_tests PRIVATE engine rack_warnings Catch2::Catch2WithMain)
     include(Catch)
     catch_discover_tests(engine_tests)

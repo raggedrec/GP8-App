@@ -5,6 +5,7 @@
 // "kept" nodes: those that touch a transistor, a diode, a tone chip or a part whose value can change.
 #pragma once
 
+#include "engine/Devices.h"
 #include "engine/Netlist.h"
 
 #include <cstdint>
@@ -47,11 +48,26 @@ private:
         double conductance;
     };
 
+    // One leg of a nonlinear part. Its voltage is solved if it is a kept node, and already known otherwise.
+    struct Leg {
+        int keptIndex, node;
+    };
+    struct JfetPart { Leg drain, gate, source; Jfet device; };
+    struct PnpPart { Leg collector, base, emitter; Pnp device; };
+    struct DiodePart { Leg anode, cathode; Diode device; };
+    struct ChipPart { Leg in, out; int param; double gain; };
+
+    // The equations of the kept nodes for one pass: their matrix, with the right-hand side as a last column.
+    class Equations;
+
     Reduced reduce(bool capacitorsOpen) const;
     const double* row(const Reduced& r, int node) const { return r.rows.data() + static_cast<size_t>(node) * width(); }
     size_t width() const { return kept.size() + capacitors.size() + 2; }
     double voltage(const Reduced& r, int node, const std::vector<double>& memory) const noexcept;
-    bool solveKept(const Reduced& r, bool capacitorsOpen, const std::vector<double>& memory) noexcept;
+    double voltage(Leg leg) const noexcept;
+    void loadLinear(const Reduced& r, bool capacitorsOpen, double leak, const std::vector<double>& memory) noexcept;
+    void addDevices(Equations& equations) const noexcept;
+    bool solveKept(int mostPasses) noexcept;
 
     Netlist net;
     int inputNode, outputNode;
@@ -62,11 +78,16 @@ private:
     std::vector<double> known;   // supply voltage of each node, or NaN if it has to be solved
     std::vector<Capacitor> capacitors;
     std::vector<Resistor> variable;
+    std::vector<JfetPart> jfets;
+    std::vector<PnpPart> pnps;
+    std::vector<DiodePart> diodes;
+    std::vector<ChipPart> chips;
 
     Reduced running, resting;
-    std::vector<double> volts;                // kept nodes, last solution
+    std::vector<double> volts, previous;      // kept nodes, last solution
+    std::vector<double> restVolts;            // kept nodes, settled
     std::vector<double> memory, lastMemory;   // one per capacitor
-    std::vector<double> work, right;
+    std::vector<double> linear, work;         // kept x (kept + 1): without and with the devices
     Stats counts;
 };
 

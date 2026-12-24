@@ -12,6 +12,10 @@ namespace {
 constexpr double kUnknown = std::numeric_limits<double>::quiet_NaN();
 constexpr double kLeak = 1e-12;  // siemens to ground at rest, for nodes that only a capacitor would hold
 
+constexpr double kMostMove = 0.3;     // volts any node may move in one pass
+constexpr double kCloseEnough = 1e-5;  // volts. The next pass would change far less than this
+constexpr int kMostPasses = 60;
+
 // Solves the size x size system in m, overwriting the "columns" columns to its right with the answers.
 bool eliminate(double* m, size_t size, size_t columns) noexcept {
     const size_t stride = size + columns;
@@ -61,17 +65,41 @@ Solver::Solver(Netlist netlist) : net(std::move(netlist)), inputNode(net.node("i
         if (e.kind == 'V')
             known[static_cast<size_t>(e.nodes[0])] = e.value.number;
     for (const auto& e : net.elements) {
+        const bool changes = e.value.param >= 0;
         if (e.kind == 'C')
             capacitors.push_back({e.nodes[0], e.nodes[1], e.value.param, e.value.number, 0.0});
-        else if (e.kind == 'R' && e.value.param >= 0)
+        if (e.kind == 'R' && changes)
             variable.push_back({e.nodes[0], e.nodes[1], e.value.param, 1.0 / e.value.number});
-        else if (e.kind != 'R' && e.kind != 'V' && e.kind != 'E')
-            throw std::invalid_argument("unsupported part " + e.name);
-        if ((e.kind == 'V' || e.kind == 'E') && e.value.param >= 0)
+        if ((e.kind == 'V' || e.kind == 'E') && changes)
             throw std::invalid_argument(e.name + " cannot use a changing value");
-        if (e.value.param >= 0)
+        if (changes || e.model >= 0 || e.kind == 'X')
             for (const int node : e.nodes)
                 keep(node);
+    }
+
+    for (const auto& e : net.elements) {
+        const auto leg = [&](size_t i) { return Leg{keptIndex[static_cast<size_t>(e.nodes[i])], e.nodes[i]}; };
+        if (e.kind == 'X') {
+            chips.push_back({leg(0), leg(1), e.value.param, ToneChip::gain(e.value.number)});
+            continue;
+        }
+        if (e.model < 0)
+            continue;
+        const auto& model = net.models[static_cast<size_t>(e.model)];
+        const auto expect = [&](const char* type) {
+            if (model.type != type)
+                throw std::invalid_argument(e.name + " uses " + model.name + ", which is another kind of part");
+        };
+        if (e.kind == 'J') {
+            expect("njf");
+            jfets.push_back({leg(0), leg(1), leg(2), Jfet(model)});
+        } else if (e.kind == 'Q') {
+            expect("pnp");
+            pnps.push_back({leg(0), leg(1), leg(2), Pnp(model)});
+        } else {
+            expect("d");
+            diodes.push_back({leg(0), leg(1), Diode(model)});
+        }
     }
 }
 
@@ -87,6 +115,9 @@ void Solver::setParam(int index, double value) noexcept {
     for (auto& r : variable)
         if (r.param == index)
             r.conductance = 1.0 / value;
+    for (auto& c : chips)
+        if (c.param == index)
+            c.gain = ToneChip::gain(value);
     for (size_t i = 0; i < capacitors.size(); ++i)
         if (auto& c = capacitors[i]; c.param == index) {
             c.farads = value;
@@ -140,6 +171,8 @@ Solver::Reduced Solver::reduce(bool capacitorsOpen) const {
     for (const auto& e : net.elements) {
         if (e.kind == 'R' && e.value.param < 0)
             conduct(e.nodes[0], e.nodes[1], 1.0 / e.value.number);
+        if (e.kind == 'X')
+            conduct(e.nodes[0], 0, 1.0 / ToneChip::kInputOhms);
         if (e.kind == 'E') {
             if (const int out = number[static_cast<size_t>(e.nodes[0])]; out >= 0)
                 m[static_cast<size_t>(out) * stride + current] += 1.0;
@@ -222,12 +255,25 @@ void Solver::prepare(double sampleRate) {
     running = reduce(false);
     resting = reduce(true);
     volts.assign(kept.size(), 0.0);
-    right.assign(kept.size(), 0.0);
-    work.assign(kept.size() * (kept.size() + 1), 0.0);
+    previous = volts;
+    linear.assign(kept.size() * (kept.size() + 1), 0.0);
+    work = linear;
     memory.assign(capacitors.size(), 0.0);
     lastMemory.assign(capacitors.size(), 0.0);
     counts = {};
+    input = 0.0;
+
+    // Find the resting state from nothing: tie every node to ground, then let go in steps.
+    for (double leak = 1e-2; leak > kLeak; leak *= 0.1) {
+        loadLinear(resting, true, leak, memory);
+        solveKept(1000);
+    }
+    loadLinear(resting, true, 0.0, memory);
+    if (!solveKept(1000))
+        throw std::runtime_error("the circuit has no resting state");
+    restVolts = volts;
     reset();
+    counts = {};
 }
 
 double Solver::voltage(const Reduced& r, int node, const std::vector<double>& with) const noexcept {
@@ -239,20 +285,64 @@ double Solver::voltage(const Reduced& r, int node, const std::vector<double>& wi
     return sum + w[0] * input + w[1];
 }
 
-bool Solver::solveKept(const Reduced& r, bool capacitorsOpen, const std::vector<double>& with) noexcept {
+double Solver::voltage(Leg leg) const noexcept {
+    if (leg.keptIndex >= 0)
+        return volts[static_cast<size_t>(leg.keptIndex)];
+    return leg.node == inputNode ? input : known[static_cast<size_t>(leg.node)];
+}
+
+class Solver::Equations {
+public:
+    Equations(std::vector<double>& equations, size_t keptCount) noexcept
+        : m(equations.data()), stride(keptCount + 1), last(keptCount) {}
+
+    // A current that leaves node "from" and enters node "to", is "amps" now, and grows by g per volt between them.
+    void flow(Leg from, double fromVolts, Leg to, double toVolts, double amps, double g) noexcept {
+        source(from, to, amps);
+        slope(from, to, from, fromVolts, g);
+        slope(from, to, to, toVolts, -g);
+    }
+    void source(Leg from, Leg to, double amps) noexcept {
+        if (from.keptIndex >= 0) at(from, last) -= amps;
+        if (to.keptIndex >= 0) at(to, last) += amps;
+    }
+    // How that current changes with the voltage of any node.
+    void slope(Leg from, Leg to, Leg by, double byVolts, double g) noexcept {
+        if (by.keptIndex < 0)
+            return;
+        const auto column = static_cast<size_t>(by.keptIndex);
+        if (from.keptIndex >= 0) {
+            at(from, column) += g;
+            at(from, last) += g * byVolts;
+        }
+        if (to.keptIndex >= 0) {
+            at(to, column) -= g;
+            at(to, last) -= g * byVolts;
+        }
+    }
+
+private:
+    double& at(Leg row, size_t column) noexcept { return m[static_cast<size_t>(row.keptIndex) * stride + column]; }
+    double* m;
+    size_t stride, last;
+};
+
+// Everything that stays the same between passes.
+void Solver::loadLinear(const Reduced& r, bool capacitorsOpen, double leak, const std::vector<double>& with) noexcept {
     const size_t k = kept.size(), columns = with.size() + 2;
     for (size_t i = 0; i < k; ++i) {
         const double* s = &r.sources[i * columns];
-        right[i] = std::inner_product(with.begin(), with.end(), s, s[with.size()] * input + s[with.size() + 1]);
-        std::copy_n(&r.matrix[i * k], k, &work[i * (k + 1)]);
-        work[i * (k + 1) + k] = right[i];
+        double* line = &linear[i * (k + 1)];
+        std::copy_n(&r.matrix[i * k], k, line);
+        line[i] += leak;
+        line[k] = std::inner_product(with.begin(), with.end(), s, s[with.size()] * input + s[with.size() + 1]);
     }
     const auto conduct = [&](int a, int b, double g) {
         for (const auto& [from, to] : {std::pair{a, b}, std::pair{b, a}}) {
             const int i = keptIndex[static_cast<size_t>(from)], j = keptIndex[static_cast<size_t>(to)];
             if (i < 0)
                 continue;
-            double* line = &work[static_cast<size_t>(i) * (k + 1)];
+            double* line = &linear[static_cast<size_t>(i) * (k + 1)];
             line[i] += g;
             if (j >= 0)
                 line[j] -= g;
@@ -266,18 +356,85 @@ bool Solver::solveKept(const Reduced& r, bool capacitorsOpen, const std::vector<
         for (const auto& c : capacitors)
             if (c.param >= 0)
                 conduct(c.a, c.b, c.conductance);
+}
 
-    if (!eliminate(work.data(), k, 1))
-        return false;
-    for (size_t i = 0; i < k; ++i)
-        volts[i] = work[i * (k + 1) + k];
-    return true;
+void Solver::addDevices(Equations& equations) const noexcept {
+    for (const auto& j : jfets) {
+        const double g = voltage(j.gate), d = voltage(j.drain), s = voltage(j.source);
+        // The channel works the same both ways round, so call the lower end the source.
+        const bool swapped = d < s;
+        const auto &top = swapped ? j.source : j.drain, &bottom = swapped ? j.drain : j.source;
+        const double high = std::max(d, s), low = std::min(d, s);
+        const auto channel = j.device.channel(g - low, high - low);
+        equations.source(top, bottom, channel.amps);
+        equations.slope(top, bottom, j.gate, g, channel.perGateVolt);
+        equations.slope(top, bottom, top, high, channel.perDrainVolt);
+        equations.slope(top, bottom, bottom, low, -channel.perGateVolt - channel.perDrainVolt);
+        const auto toSource = j.device.gate(g - s), toDrain = j.device.gate(g - d);
+        equations.flow(j.gate, g, j.source, s, toSource.value, toSource.slope);
+        equations.flow(j.gate, g, j.drain, d, toDrain.value, toDrain.slope);
+    }
+    for (const auto& q : pnps) {
+        const double c = voltage(q.collector), b = voltage(q.base), e = voltage(q.emitter);
+        const auto forward = q.device.junction(e - b), reverse = q.device.junction(c - b);
+        // Emitter to collector, then the two base currents.
+        equations.source(q.emitter, q.collector, forward.value - reverse.value);
+        equations.slope(q.emitter, q.collector, q.emitter, e, forward.slope);
+        equations.slope(q.emitter, q.collector, q.base, b, reverse.slope - forward.slope);
+        equations.slope(q.emitter, q.collector, q.collector, c, -reverse.slope);
+        equations.flow(q.emitter, e, q.base, b, forward.value / q.device.forwardGain,
+                       forward.slope / q.device.forwardGain);
+        equations.flow(q.collector, c, q.base, b, reverse.value / q.device.reverseGain,
+                       reverse.slope / q.device.reverseGain);
+    }
+    for (const auto& d : diodes) {
+        const double a = voltage(d.anode), k = voltage(d.cathode);
+        const auto i = d.device.current(a - k);
+        equations.flow(d.anode, a, d.cathode, k, i.value, i.slope);
+    }
+    for (const auto& x : chips) {
+        const double in = voltage(x.in);
+        const auto i = ToneChip::current(in);
+        const Leg ground{-1, 0};
+        equations.source(ground, x.out, i.value * x.gain);
+        equations.slope(ground, x.out, x.in, in, i.slope * x.gain);
+    }
+}
+
+// Newton's method: treat every device as a straight line at the present guess, solve, and repeat.
+bool Solver::solveKept(int mostPasses) noexcept {
+    const size_t k = kept.size();
+    if (k == 0)
+        return true;
+    std::copy(volts.begin(), volts.end(), previous.begin());
+    for (int pass = 0; pass < mostPasses; ++pass) {
+        ++counts.passes;
+        std::copy(linear.begin(), linear.end(), work.begin());
+        Equations equations(work, k);
+        addDevices(equations);
+        if (!eliminate(work.data(), k, 1))
+            break;
+        double largest = 0.0;
+        for (size_t i = 0; i < k; ++i) {
+            const double move = work[i * (k + 1) + k] - volts[i];
+            if (!(std::abs(move) <= largest))  // written this way round so that NaN never counts as solved
+                largest = std::abs(move);
+            volts[i] += std::clamp(move, -kMostMove, kMostMove);
+        }
+        if (largest < kCloseEnough)
+            return true;
+    }
+    std::copy(previous.begin(), previous.end(), volts.begin());
+    ++counts.unsolved;
+    return false;
 }
 
 void Solver::reset() noexcept {
     input = 0.0;
     std::fill(memory.begin(), memory.end(), 0.0);
-    solveKept(resting, true, memory);
+    volts = restVolts;
+    loadLinear(resting, true, 0.0, memory);
+    solveKept(1000);  // the settings may have changed since prepare()
     for (size_t i = 0; i < capacitors.size(); ++i)
         lastMemory[i] = capacitors[i].conductance *
                         (voltage(resting, capacitors[i].a, memory) - voltage(resting, capacitors[i].b, memory));
@@ -287,7 +444,8 @@ void Solver::reset() noexcept {
 double Solver::process(double inputVolts) noexcept {
     input = inputVolts;
     ++counts.samples;
-    solveKept(running, false, memory);
+    loadLinear(running, false, 0.0, memory);
+    solveKept(kMostPasses);
     const double out = voltage(running, outputNode, memory);
     // Work out every capacitor's next memory before replacing any, because each depends on all the others.
     for (size_t i = 0; i < capacitors.size(); ++i) {
