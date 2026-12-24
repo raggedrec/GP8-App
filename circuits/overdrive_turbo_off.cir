@@ -1,0 +1,34 @@
+.param drive_ohms=1265k zener_farads=150p
+VP p15 0 15
+VM m15 0 -15
+C145 in q1 1u
+R299 q1 0 1.2meg
+RQ26 q1 b 60
+R306 b n1 10k
+R305 n1 0 2.2k
+C149 b g29 0.018u
+R307 g29 0 100k
+R300 p15 d29 2.2k
+J29 d29 g29 s3 K184
+J30 p15 g30 s3 K184
+R310 s3 m15 27k
+Q31 o3 d29 p15 A1335
+R308 o3 g30 330k
+RPC3 o3 g30 {drive_ohms}
+C150 o3 g30 47p
+D36 g30 zz RD47
+D37 o3 zz RD47
+R309 g30 x3 1k
+C151 x3 0 0.22u
+R318 o3 o3b 470
+R319 o3b m15 2.7k
+R320 o3b n7 10k
+C152 n7 0 0.022u
+C155 n7 n8 0.047u
+R324 n8 0 1meg
+RQ33 n8 t 60
+R154 t 0 1meg
+C88 t out 0.018u
+R155 out 0 1meg
+CD36 g30 zz {zener_farads}
+CD37 o3 zz {zener_farads}

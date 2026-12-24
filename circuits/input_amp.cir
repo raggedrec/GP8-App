@@ -1,0 +1,8 @@
+R51 in a1 10k
+C40 a1 p 0.047u
+R48 p 0 1meg
+E4b out 0 p n 1e5
+R50 out n 100k
+C37 out n 10p
+R49 n a2 22k
+C34 a2 0 1u

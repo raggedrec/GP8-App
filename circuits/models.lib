@@ -1,0 +1,8 @@
+.model K184 NJF(VTO=-0.6 BETA=12.5m LAMBDA=3m IS=1e-15)
+.model A1335 PNP(IS=1e-14 BF=300 BR=1)
+.model RD47 D(IS=1e-14 N=1 BV=4.29 IBV=1m NBV=14.3)
+.subckt vca in out PARAMS: vc=0
+Vs in s 0
+Rs s 0 50
+Bo 0 out I={1/(1+exp(-vc/0.02585))}*max(-315u,min(315u,i(Vs)))
+.ends

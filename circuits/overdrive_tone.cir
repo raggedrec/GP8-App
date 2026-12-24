@@ -1,0 +1,23 @@
+.param treble_vc=-0.0523
+VP p15 0 15
+VM m15 0 -15
+R174 p15 bias 120k
+R164 bias m15 100k
+R166 bias i1 100k
+R162 bias i2 100k
+C92 in h1 0.033u
+R159 h1 i1 4.7k
+C91 in l1 10u
+R161 l1 l2 6.8k
+C90 l2 0 0.047u
+R160 l2 i2 6.8k
+X1 i1 c1 vca vc={treble_vc}
+R158 c1 i2 10k
+X2 i2 c2 vca vc=0.0534
+R163 c2 0 15k
+C93 c2 m1 0.047u
+R323 m1 0 1meg
+RQ34 m1 m2 60
+R156 m2 0 1meg
+C89 m2 out 1u
+R157 out 0 1meg
