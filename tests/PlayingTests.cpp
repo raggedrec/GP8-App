@@ -1,0 +1,197 @@
+// What a player runs into: switches, knobs, odd hosts and bad samples.
+#include "UnitRig.h"
+
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include <random>
+
+using Catch::Approx;
+using unit::OverdriveKnobs;
+
+namespace {
+void checkNoClick(const OverdriveKnobs& from, const OverdriveKnobs& to) {
+    const auto note = sine(200, 0.1);
+    Rig rig(from);
+    rig.play(0.5, note);
+    auto before = rig.play(0.1, note);
+    rig.unit.setKnobs(to);
+    auto during = rig.play(0.1, note);
+    during.insert(during.begin(), before.back());
+    rig.play(0.5, note);
+    const auto after = rig.play(0.1, note);
+    CHECK(largestStep(during) <= 1.5 * std::max(largestStep(before), largestStep(after)));
+}
+
+bool allFinite(const std::vector<double>& x) {
+    return std::all_of(x.begin(), x.end(), [](double v) { return std::isfinite(v); });
+}
+}  // namespace
+
+TEST_CASE("no click: TURBO") {
+    checkNoClick({true, 50, 50, false}, {true, 50, 50, true});
+    checkNoClick({true, 50, 50, true}, {true, 50, 50, false});
+}
+
+TEST_CASE("no click: effect on and off") {
+    for (const bool turbo : {false, true}) {
+        INFO("turbo " << turbo);
+        checkNoClick({true, 50, 50, turbo}, {false, 50, 50, turbo});
+        checkNoClick({false, 50, 50, turbo}, {true, 50, 50, turbo});
+    }
+}
+
+TEST_CASE("no click: DRIVE and TONE") {
+    for (const bool turbo : {false, true}) {
+        INFO("turbo " << turbo);
+        checkNoClick({true, 50, 0, turbo}, {true, 50, 100, turbo});
+        checkNoClick({true, 50, 100, turbo}, {true, 50, 0, turbo});
+        checkNoClick({true, 0, 50, turbo}, {true, 100, 50, turbo});
+    }
+}
+
+// The rack smooths DRIVE over 7 ms and TONE over 22 ms, so 3 ms after a full turn little has changed yet.
+TEST_CASE("DRIVE and TONE glide instead of jumping") {
+    const auto glides = [](const OverdriveKnobs& to) {
+        const auto note = sine(3000, kTestPeak);
+        Rig rig({true, 0, 0, false});
+        rig.play(0.5, note);
+        const double before = dbm(rig.play(0.003, note));
+        rig.unit.setKnobs(to);
+        const double early = dbm(rig.play(0.003, note));
+        rig.play(0.5, note);
+        const double after = dbm(rig.play(0.003, note));
+        CHECK(after - before > 10.0);
+        CHECK(early - before < 3.0);
+    };
+    glides({true, 0, 100, false});
+    glides({true, 100, 0, false});
+}
+
+TEST_CASE("flicking TURBO faster than it can switch does not click") {
+    const auto note = sine(200, 0.1);
+    Rig rig({true, 50, 50, false}, 48000.0, 64);  // 64 samples is 1.3 ms, and the switch takes 10
+    rig.play(0.5, note);
+    const auto off = rig.play(0.1, note);
+    std::vector<double> during{off.back()};
+    for (int i = 0; i < 40; ++i) {
+        rig.unit.setKnobs({true, 50, 50, i % 2 == 0});
+        const auto part = rig.play(64.0 / 48000.0 * (1 + i % 3), note);
+        during.insert(during.end(), part.begin(), part.end());
+    }
+    rig.unit.setKnobs({true, 50, 50, true});
+    rig.play(0.5, note);
+    CHECK(largestStep(during) <= 1.5 * std::max(largestStep(off), largestStep(rig.play(0.1, note))));
+}
+
+TEST_CASE("sounds the same at any sample rate") {
+    for (const double rate : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
+        INFO(rate);
+        Rig rig({true, 50, 100, true}, rate);
+        rig.play(0.5, sine(1000, kTestPeak));
+        CHECK(dbm(rig.play(0.5, sine(1000, kTestPeak))) == Approx(-20.0).margin(0.5));
+        CHECK(rig.unit.latencySamples() / rate < 0.003);
+    }
+}
+
+TEST_CASE("sounds the same at any buffer size") {
+    const auto play = [](int block) {
+        Rig rig({true, 50, 50, true}, 48000.0, 128);  // the host promises 128
+        rig.block = block;
+        // Knobs and switches move mid-note, at a moment every buffer size can hit.
+        auto out = rig.play(0.25, sine(196, 0.05));
+        rig.unit.setKnobs({true, 80, 90, false});
+        const auto rest = rig.play(0.75, sine(196, 0.05));
+        out.insert(out.end(), rest.begin(), rest.end());
+        return out;
+    };
+    const auto expected = play(128);
+    for (const int block : {1, 37, 1000}) {
+        INFO(block);
+        const auto found = play(block);
+        REQUIRE(found.size() == expected.size());
+        double worst = 0.0;
+        for (size_t i = 0; i < found.size(); ++i)
+            worst = std::max(worst, std::abs(found[i] - expected[i]));
+        CHECK(worst < 1e-6);
+    }
+}
+
+TEST_CASE("recovers from bad input") {
+    const auto nan = [](double) { return std::nan(""); };
+    const auto infinite = [](double) { return HUGE_VAL; };
+    const auto huge = [](double t) { return std::fmod(t * 500.0, 1.0) < 0.5 ? 50.0 : -50.0; };
+    const auto note = sine(1000, kTestPeak);
+    for (const bool turbo : {false, true}) {
+        INFO("turbo " << turbo);
+        Rig rig({true, 50, 100, turbo});
+        rig.play(0.5, note);
+        const double normal = dbm(rig.play(0.1, note));
+        const auto bad = [&](auto&& signal) {
+            CHECK(allFinite(rig.play(0.01, signal)));
+            CHECK(allFinite(rig.play(0.4, note)));
+            CHECK(dbm(rig.play(0.1, note)) == Approx(normal).margin(0.5));
+        };
+        bad(nan);
+        bad(infinite);
+        bad(huge);
+    }
+}
+
+TEST_CASE("false tones stay 40 dB down") {
+    Rig rig({true, 50, 100, true});
+    const auto note = sine(3517, 0.15);
+    rig.play(0.5, note);
+    constexpr int order = 16, size = 1 << order;
+    const auto wave = rig.play(size / rig.rate + 0.001, note);
+
+    std::vector<float> data(2 * size, 0.0f);
+    for (int i = 0; i < size; ++i)
+        data[static_cast<size_t>(i)] = static_cast<float>(
+            wave[static_cast<size_t>(i)] * (0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * i / size)));
+    juce::dsp::FFT(order).performFrequencyOnlyForwardTransform(data.data());
+
+    double note1 = 0.0, others = 0.0;
+    for (int i = 0; i < size / 2; ++i) {
+        const double hz = i * rig.rate / size, energy = std::pow(data[static_cast<size_t>(i)], 2.0);
+        const double fromHarmonic = std::abs(hz - 3517.0 * std::round(hz / 3517.0));
+        if (std::abs(hz - 3517.0) < 6.0)
+            note1 += energy;
+        else if (fromHarmonic >= 6.0 && hz >= 30.0 && hz <= 20000.0)
+            others += energy;
+    }
+    CHECK(10.0 * std::log10(others / note1) < -40.0);
+}
+
+TEST_CASE("a chord at any INPUT LEVEL is solved from start to end") {
+    const auto chord = strummedChord(1.0, 48000.0);
+    for (const bool turbo : {false, true})
+        for (const double levelDb : {0.0, 6.0, 12.0, 24.0}) {
+            CAPTURE(turbo, levelDb);
+            Rig rig({true, 50, 100, turbo});
+            const double gain = std::pow(10.0, levelDb / 20.0);
+            const auto out = rig.play(1.0, [&](double t) { return gain * chord[static_cast<size_t>(std::lround(t * 48000.0))]; });
+            CHECK(allFinite(out));
+            CHECK(rig.unit.unsolvedSamples() == 0);
+        }
+}
+
+// Each switch puts a circuit to sleep or wakes it from rest, with DRIVE somewhere new.
+TEST_CASE("a loud chord is solved while every control moves at random") {
+    const auto chord = strummedChord(1.0, 48000.0);
+    const auto playing = [&](double t) { return 4.0 * chord[static_cast<size_t>(std::lround(t * 48000.0)) % chord.size()]; };
+    Rig rig({true, 50, 50, false});
+    std::minstd_rand random(1);
+    const auto anywhere = [&random] { return static_cast<double>(random() % 101); };
+    bool finite = true;
+    for (int i = 0; i < 400; ++i) {
+        rig.unit.setKnobs({random() % 4 != 0, anywhere(), anywhere(), random() % 2 == 0});
+        if (i % 40 == 39) {  // a music program stops and starts again
+            rig.unit.prepare(48000.0, 128);
+            rig.unit.setKnobs({true, anywhere(), anywhere(), random() % 2 == 0});
+        }
+        finite = finite && allFinite(rig.play(0.02, playing));
+        REQUIRE(rig.unit.unsolvedSamples() == 0);
+    }
+    CHECK(finite);
+}

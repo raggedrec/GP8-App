@@ -1,0 +1,97 @@
+# Builds the Mac and Windows downloads. Runs only when VERSION.txt changes, because Mac time costs ten times as much as
+# Linux time on a private repository.
+name: Apps
+
+on:
+  push:
+    paths: [VERSION.txt]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PLUGINVAL: https://github.com/Tracktion/pluginval/releases/download/v1.0.4
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build for Apple silicon and Intel
+        run: |
+          cmake -S . -B build -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build build --parallel 4
+      - name: Test
+        run: ctest --test-dir build --output-on-failure -j3
+      - name: Computer load
+        run: |
+          ./build/bench | tee bench.txt
+          { echo "### Computer load, $(sysctl -n machdep.cpu.brand_string)"; echo '```'; cat bench.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Sign
+        run: |
+          mkdir "Rack Eight"
+          cd build/RackEight_artefacts/Release
+          for item in "Standalone/Rack Eight.app" "VST3/Rack Eight.vst3" "AU/Rack Eight.component"; do
+            codesign --force --deep --sign - "$item"
+            codesign --verify --deep --strict "$item"
+            lipo -archs "$item/Contents/MacOS/Rack Eight"
+            cp -R "$item" "$GITHUB_WORKSPACE/Rack Eight/"
+          done
+      - name: Check the plugins with pluginval and Apple's auval
+        run: |
+          curl -sSfL -o pluginval.zip "$PLUGINVAL/pluginval_macOS.zip"
+          unzip -q pluginval.zip
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "Rack Eight/Rack Eight.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          auval -v aufx Rk8p Rk8a
+          for plugin in "$PWD/Rack Eight/Rack Eight.vst3" ~/Library/Audio/Plug-Ins/Components/"Rack Eight.component"; do
+            pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --validate "$plugin"
+          done
+      - name: Pack
+        run: |
+          cp docs/TRYING-STAGE-1.md "Rack Eight/Read me first.txt"
+          ditto -c -k --keepParent "Rack Eight" RackEight-mac.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          path: RackEight-mac.zip
+          archive: false
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: |
+          cmake -S . -B build -A x64
+          cmake --build build --config Release --parallel 4
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure -j4
+      - name: Computer load
+        run: |
+          ./build/Release/bench.exe | tee bench.txt
+          { echo "### Computer load, Windows"; echo '```'; cat bench.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the plugin with pluginval
+        run: |
+          curl -sSfL -o pluginval.zip "$PLUGINVAL/pluginval_Windows.zip"
+          7z x pluginval.zip  # this machine has no unzip
+          ./pluginval.exe --strictness-level 5 --validate "$(cygpath -w "$PWD/build/RackEight_artefacts/Release/VST3/Rack Eight.vst3")"
+      - name: Pack
+        run: |
+          mkdir "Rack Eight"
+          cp "build/RackEight_artefacts/Release/Standalone/Rack Eight.exe" "Rack Eight/"
+          cp -R "build/RackEight_artefacts/Release/VST3/Rack Eight.vst3" "Rack Eight/"
+          cp docs/TRYING-STAGE-1.md "Rack Eight/Read me first.txt"
+          7z a -tzip RackEight-windows.zip "Rack Eight"
+      - uses: actions/upload-artifact@v7
+        with:
+          path: RackEight-windows.zip
+          archive: false
+          if-no-files-found: error

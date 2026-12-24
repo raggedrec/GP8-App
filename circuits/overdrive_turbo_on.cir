@@ -1,0 +1,48 @@
+.param drive_ohms=351k
+V56 p56 0 5.6
+V26 p26 0 2.6
+C145 in q1 1u
+R299 q1 0 1.2meg
+RQ26 q1 b 60
+C149 b x9 0.018u
+R307 x9 0 100k
+R306 b n1 10k
+R305 n1 0 2.2k
+C148 n1 g28 0.018u
+R304 g28 p26 100k
+R142 p56 d28 2.2k
+J28 d28 g28 s1 K184
+J27 p56 g27 s1 K184
+R303 s1 0 4.7k
+Q16 o1 d28 p56 A1335
+R145 o1 0 2.2k
+R302 o1 g27 330k
+RPC2 o1 g27 {drive_ohms}
+C147 o1 g27 100p
+R301 g27 x1 4.7k
+C146 x1 0 0.1u
+C82 o1 n2 0.022u
+R144 n2 0 100k
+R143 n2 n3 10k
+C81 n3 0 0.0068u
+C83 n3 g17 0.018u
+R146 g17 p26 100k
+R153 p56 d17 2.2k
+J17 d17 g17 s2 K184
+J18 p56 g18 s2 K184
+R147 s2 0 4.7k
+Q20 o2 d17 p56 A1335
+R311 o2 0 2.2k
+R148 o2 g18 270k
+C84 o2 g18 100p
+R149 g18 x2 4.7k
+C85 x2 0 0.15u
+R152 o2 n4 10k
+C87 n4 n5 0.01u
+R151 n5 0 4.7k
+C86 n4 n6 1u
+R150 n6 0 1meg
+RQ19 n6 t 60
+R154 t 0 1meg
+C88 t out 0.018u
+R155 out 0 1meg
