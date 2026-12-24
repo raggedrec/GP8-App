@@ -38,9 +38,16 @@ add_library(engine STATIC engine/Netlist.cpp engine/Solver.cpp ${CIRCUIT_HEADER}
 target_include_directories(engine PUBLIC ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/generated)
 target_link_libraries(engine PRIVATE rack_warnings)
 
+add_library(unit STATIC unit/Controls.cpp)
+target_link_libraries(unit PUBLIC engine PRIVATE rack_warnings)
+
 if(BUILD_TESTING)
     add_executable(engine_tests tests/NetlistTests.cpp tests/LinearSolverTests.cpp tests/DeviceSolverTests.cpp)
     target_link_libraries(engine_tests PRIVATE engine rack_warnings Catch2::Catch2WithMain)
     include(Catch)
     catch_discover_tests(engine_tests)
+
+    add_executable(unit_tests tests/ControlsTests.cpp)
+    target_link_libraries(unit_tests PRIVATE unit rack_warnings Catch2::Catch2WithMain)
+    catch_discover_tests(unit_tests)
 endif()
