@@ -4,6 +4,8 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <random>
+
 using Catch::Approx;
 using unit::OverdriveKnobs;
 
@@ -159,4 +161,37 @@ TEST_CASE("false tones stay 40 dB down") {
             others += energy;
     }
     CHECK(10.0 * std::log10(others / note1) < -40.0);
+}
+
+TEST_CASE("a chord at any INPUT LEVEL is solved from start to end") {
+    const auto chord = strummedChord(1.0, 48000.0);
+    for (const bool turbo : {false, true})
+        for (const double levelDb : {0.0, 6.0, 12.0, 24.0}) {
+            CAPTURE(turbo, levelDb);
+            Rig rig({true, 50, 100, turbo});
+            const double gain = std::pow(10.0, levelDb / 20.0);
+            const auto out = rig.play(1.0, [&](double t) { return gain * chord[static_cast<size_t>(std::lround(t * 48000.0))]; });
+            CHECK(allFinite(out));
+            CHECK(rig.unit.unsolvedSamples() == 0);
+        }
+}
+
+// Each switch puts a circuit to sleep or wakes it from rest, with DRIVE somewhere new.
+TEST_CASE("a loud chord is solved while every control moves at random") {
+    const auto chord = strummedChord(1.0, 48000.0);
+    const auto playing = [&](double t) { return 4.0 * chord[static_cast<size_t>(std::lround(t * 48000.0)) % chord.size()]; };
+    Rig rig({true, 50, 50, false});
+    std::minstd_rand random(1);
+    const auto anywhere = [&random] { return static_cast<double>(random() % 101); };
+    bool finite = true;
+    for (int i = 0; i < 400; ++i) {
+        rig.unit.setKnobs({random() % 4 != 0, anywhere(), anywhere(), random() % 2 == 0});
+        if (i % 40 == 39) {  // a music program stops and starts again
+            rig.unit.prepare(48000.0, 128);
+            rig.unit.setKnobs({true, anywhere(), anywhere(), random() % 2 == 0});
+        }
+        finite = finite && allFinite(rig.play(0.02, playing));
+        REQUIRE(rig.unit.unsolvedSamples() == 0);
+    }
+    CHECK(finite);
 }

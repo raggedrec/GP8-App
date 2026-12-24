@@ -1,6 +1,8 @@
-// Prints how much of one processor core the overdrive needs, playing live at 48 kHz in 128-sample blocks.
+// Prints how much of one processor core the overdrive needs, playing live at 48 kHz in 128-sample blocks: on average,
+// and in the block that took the longest. Above 100% in any block, the sound breaks up.
 //   bench            print the figures
-//   bench --max 8    also fail if any figure is above 8%
+//   bench --max 8    also fail if any average is above 8%
+#include "tests/Signals.h"
 #include "unit/OverdriveUnit.h"
 
 #include <algorithm>
@@ -17,17 +19,10 @@ namespace {
 constexpr double kRate = 48000.0;
 constexpr int kBlock = 128, kSeconds = 5, kRuns = 3;
 
-// Six strings of an open E chord, struck hard twice a second, with overtones up to about 8 kHz. Peaks near 0.5 V,
-// like a hot pickup. High notes and sharp attacks are what cost the most, so a plain low note would flatter us.
-std::vector<float> strummedChord() {
-    std::vector<float> out(static_cast<size_t>(kSeconds * kRate));
-    for (const double string : {82.4, 123.5, 164.8, 207.7, 246.9, 329.6})
-        for (int n = 1; n * string < 8000.0; ++n)
-            for (size_t i = 0; i < out.size(); ++i) {
-                const double t = static_cast<double>(i) / kRate, sinceStrum = std::fmod(t, 0.5);
-                out[i] += static_cast<float>(0.12 / n * std::exp(-sinceStrum * (2.0 + 0.3 * n)) *
-                                             std::sin(2.0 * std::numbers::pi * n * string * sinceStrum));
-            }
+std::vector<float> chord(double gain) {
+    std::vector<float> out;
+    for (const double v : strummedChord(kSeconds, kRate))
+        out.push_back(static_cast<float>(gain * v));
     return out;
 }
 
@@ -39,53 +34,73 @@ std::vector<float> sine(double hz, double peak) {
     return out;
 }
 
-// Plays "lead" once untimed, then times "signal". Reports the fastest of a few runs, because other programs can only
-// slow a run down.
-double percentOfCore(const unit::OverdriveKnobs& knobs, const std::vector<float>& lead,
-                     const std::vector<float>& signal) {
-    double best = 1e9;
+struct Load {
+    double average = 0.0, worst = 0.0;  // percent of one core
+    unsigned long long unsolved = 0;
+};
+
+// Plays "lead" once untimed, then times every block of "signal". Takes the fastest of a few runs for each block,
+// because other programs can only slow a run down.
+Load measure(const unit::OverdriveKnobs& knobs, const std::vector<float>& lead, const std::vector<float>& signal) {
+    using Clock = std::chrono::steady_clock;
+    std::vector<double> seconds(signal.size() / kBlock, 1e9);
+    Load load;
     for (int run = 0; run < kRuns; ++run) {
         unit::OverdriveUnit unit;
         unit.prepare(kRate, kBlock);
         unit.setKnobs(knobs);
-        const auto play = [&unit](std::vector<float> sound) {
-            const auto start = std::chrono::steady_clock::now();
-            for (size_t i = 0; i + kBlock <= sound.size(); i += kBlock)
-                unit.process(&sound[i], kBlock);
-            return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-        };
-        play(std::vector<float>(lead.begin(), lead.begin() + static_cast<int>(kRate)));
-        best = std::min(best, 100.0 * play(signal) / kSeconds);
+        auto warmUp = lead, sound = signal;
+        for (size_t i = 0; i + kBlock <= static_cast<size_t>(kRate); i += kBlock)
+            unit.process(&warmUp[i], kBlock);
+        for (size_t block = 0; block < seconds.size(); ++block) {
+            const auto start = Clock::now();
+            unit.process(&sound[block * kBlock], kBlock);
+            seconds[block] = std::min(seconds[block], std::chrono::duration<double>(Clock::now() - start).count());
+        }
+        load.unsolved = unit.unsolvedSamples();
     }
-    return best;
+    for (const double s : seconds) {
+        const double percent = 100.0 * s * kRate / kBlock;
+        load.average += percent / static_cast<double>(seconds.size());
+        load.worst = std::max(load.worst, percent);
+    }
+    return load;
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
     const double most = argc == 3 && std::strcmp(argv[1], "--max") == 0 ? std::atof(argv[2]) : 1e9;
-    const auto chord = strummedChord(), low = sine(110, 0.3), high = sine(3000, 0.3), silence = sine(0, 0);
+    const auto strum = chord(1.0), flatOut = chord(15.8), low = sine(110, 0.3), high = sine(3000, 0.3),
+               silence = sine(0, 0);
     const struct { const char* name; unit::OverdriveKnobs knobs; const std::vector<float>& signal; } cases[] = {
-        {"Turbo ON, hard strumming", {true, 50, 100, true}, chord},
-        {"Turbo OFF, hard strumming", {true, 50, 100, false}, chord},
+        {"Turbo ON, hard strumming", {true, 50, 100, true}, strum},
+        {"Turbo OFF, hard strumming", {true, 50, 100, false}, strum},
+        {"Turbo ON, strumming, INPUT LEVEL +24", {true, 50, 100, true}, flatOut},
+        {"Turbo OFF, strumming, INPUT LEVEL +24", {true, 50, 100, false}, flatOut},
         {"Turbo ON, loud low note", {true, 50, 100, true}, low},
         {"Turbo OFF, loud low note", {true, 50, 100, false}, low},
         {"Turbo ON, loud 3 kHz (extreme)", {true, 50, 100, true}, high},
         {"Turbo OFF, loud 3 kHz (extreme)", {true, 50, 100, false}, high},
         {"Turbo ON, silence after playing", {true, 50, 100, true}, silence},
         {"Turbo OFF, silence after playing", {true, 50, 100, false}, silence},
-        {"Effect off", {false, 50, 100, true}, chord},
+        {"Effect off", {false, 50, 100, true}, strum},
     };
     double strumming = 0.0;
     bool good = true;
+    std::puts("Percent of one core                      average   worst block");
     for (const auto& c : cases) {
-        const double percent = percentOfCore(c.knobs, chord, c.signal);
-        std::printf("%-36s %5.1f%% of one core\n", c.name, percent);
+        const auto load = measure(c.knobs, strum, c.signal);
+        std::printf("%-38s %8.1f%% %12.1f%%\n", c.name, load.average, load.worst);
         std::fflush(stdout);
-        if (&c.signal == &chord)
-            strumming = std::max(strumming, percent);
-        good = good && percent <= most;
-        if (&c.signal == &silence && percent > 1.2 * strumming) {
+        if (&c.signal == &strum)
+            strumming = std::max(strumming, load.average);
+        good = good && load.average <= most;
+        if (load.unsolved > 0) {
+            std::printf("FAILED: %llu samples could not be solved\n", load.unsolved);
+            good = false;
+        }
+        if (&c.signal == &silence && load.average > 1.2 * strumming) {
             std::puts("FAILED: silence costs more than playing");
             good = false;
         }

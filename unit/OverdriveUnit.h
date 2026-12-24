@@ -26,6 +26,7 @@ public:
     void setKnobs(const OverdriveKnobs& knobs) noexcept;  // glides. The first call after prepare or reset jumps
     void process(float* volts, int count) noexcept;       // guitar volts in, SEND volts out, in place
     int latencySamples() const noexcept { return latency; }
+    std::uint64_t unsolvedSamples() const noexcept;       // how often the calculation has had to give up
 
 private:
     // A switch that takes kSwitchSeconds to go from 0 to 1.

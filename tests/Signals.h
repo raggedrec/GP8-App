@@ -43,6 +43,20 @@ inline double largestStep(const std::vector<double>& x) {
     return largest;
 }
 
+// Six strings of an open E chord, struck hard twice a second, with overtones up to about 8 kHz. Peaks near 0.5 V,
+// like a hot pickup. High notes and sharp attacks are what cost the most, so a plain low note would flatter us.
+inline std::vector<double> strummedChord(double seconds, double sampleRate) {
+    std::vector<double> out(static_cast<size_t>(seconds * sampleRate));
+    for (const double string : {82.4, 123.5, 164.8, 207.7, 246.9, 329.6})
+        for (int n = 1; n * string < 8000.0; ++n)
+            for (size_t i = 0; i < out.size(); ++i) {
+                const double t = static_cast<double>(i) / sampleRate, sinceStrum = std::fmod(t, 0.5);
+                out[i] += 0.12 / n * std::exp(-sinceStrum * (2.0 + 0.3 * n)) *
+                          std::sin(2.0 * std::numbers::pi * n * string * sinceStrum);
+            }
+    return out;
+}
+
 // Gain of a circuit for a sine, after 0.3 s to settle. Measures 0.1 s, so hz must be a multiple of 10.
 inline double gainDb(engine::Solver& solver, double sampleRate, double hz, double peak) {
     solver.reset();

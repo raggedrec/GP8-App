@@ -88,6 +88,13 @@ void OverdriveUnit::applyKnobs() noexcept {
     tone.solver.setParam(trebleParam, trebleControlVolts(toneNow));
 }
 
+std::uint64_t OverdriveUnit::unsolvedSamples() const noexcept {
+    std::uint64_t total = 0;
+    for (const auto* solver : {&inputAmp, &turboOn.solver, &turboOff.solver, &tone.solver, &send})
+        total += solver->stats().unsolved;
+    return total;
+}
+
 double OverdriveUnit::Circuit::run(double volts) noexcept {
     if (!awake) {
         solver.reset();
