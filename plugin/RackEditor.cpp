@@ -19,6 +19,7 @@ std::array<std::string, 2> displayLines(bool power, bool overdriveOn) {
 namespace {
 
 constexpr int kWidth = 1100, kHeight = 330;
+constexpr int kMeterWidth = 300;
 constexpr int kStripTop = 146, kStripBottom = 196;  // the strip between the rack and the overdrive's controls
 
 const juce::Colour kPanel(0xff141414), kLettering(0xffe8e6e0), kButtonLight(0xffffc400), kRed(0xffe03020),
@@ -154,6 +155,22 @@ void drawRocker(juce::Graphics& g, juce::Rectangle<float> area, bool on, bool ov
     g.drawText("O", bottom, juce::Justification::centred);
 }
 
+// Two numbers side by side. The chosen one is lit.
+void drawSocketSwitch(juce::Graphics& g, juce::Rectangle<float> area, bool second, bool over) {
+    g.setColour(juce::Colours::black);
+    g.fillRoundedRectangle(area, 4.0f);
+    area = area.reduced(3.0f);
+    for (const bool half : {false, true}) {
+        const auto cell = (half ? area.withTrimmedLeft(area.getWidth() / 2.0f) : area.withTrimmedRight(area.getWidth() / 2.0f)).reduced(1.0f, 0.0f);
+        const bool chosen = half == second;
+        g.setColour(chosen ? kLettering : juce::Colour(over ? 0xff383838 : 0xff282828));
+        g.fillRoundedRectangle(cell, 2.5f);
+        g.setColour(chosen ? juce::Colours::black : kLettering.withAlpha(0.7f));
+        g.setFont(lettering(14.0f));
+        g.drawText(half ? "2" : "1", cell, juce::Justification::centred);
+    }
+}
+
 // How hard the guitar hits the rack.
 class Meter : public juce::Component {
 public:
@@ -283,15 +300,20 @@ public:
         power.draw = [](auto& g, auto area, auto& b) { drawRocker(g, area, b.getToggleState(), b.isOver()); };
         addLettering("POWER", {925, 26, 100, 16}, 12.0f, 0.04f, juce::Justification::centred);
 
-        addLettering("INPUT LEVEL", {60, 163, 100, 16}, 12.0f, 0.04f);
-        addPart(inputLevel, "input_level", {160, 156, 300, 30});
+        addLettering("INPUT", {60, 163, 46, 16}, 12.0f, 0.04f);
+        addButton(socket, "input_socket",
+                  "The input your guitar is plugged into. In a music program, 1 is the left side of the track and 2 the right",
+                  {108, 157, 64, 28});
+        socket.draw = [](auto& g, auto area, auto& b) { drawSocketSwitch(g, area, b.getToggleState(), b.isOver()); };
+        addLettering("INPUT LEVEL", {198, 163, 94, 16}, 12.0f, 0.04f);
+        addPart(inputLevel, "input_level", {292, 156, 256, 30});
         inputLevel.setSliderStyle(juce::Slider::LinearHorizontal);
         inputLevel.setTextBoxStyle(juce::Slider::TextBoxRight, false, 72, 22);
         inputLevel.setTooltip("How hard the guitar hits the rack. Hard strums should reach about -12");
-        addPart(meter, "meter", {484, 157, 330, 16});
+        addPart(meter, "meter", {576, 157, kMeterWidth, 16});
         for (const int db : {-60, -48, -36, -24, -12, 0})
             addLettering(juce::String(db),
-                         {484 - 20 + juce::roundToInt(330.0f * Meter::position(static_cast<float>(db))), 175, 40, 14},
+                         {576 - 20 + juce::roundToInt(kMeterWidth * Meter::position(static_cast<float>(db))), 175, 40, 14},
                          10.5f, 0.0f, juce::Justification::centred);
 
         addLettering("OVER DRIVE", {80, 204, 84, 16}, 12.0f, 0.04f, juce::Justification::centred);
@@ -315,6 +337,7 @@ public:
         using Buttons = juce::AudioProcessorValueTreeState::ButtonAttachment;
         for (const auto& [button, id] : {std::pair<juce::Button&, const char*>{effect, "od_on"},
                                          {power, "power"},
+                                         {socket, "input_socket"},
                                          {turbo, "od_turbo"}})
             buttonLinks.push_back(std::make_unique<Buttons>(rack.params, id, button));
         power.onStateChange = effect.onStateChange = [this] { showState(); };
@@ -396,7 +419,7 @@ private:
     Look look;
     Metalwork metalwork;
     DotMatrix display;
-    PanelButton effect, power, turbo, mute;
+    PanelButton effect, power, socket, turbo, mute;
     Dial inputLevel, tone, drive, master;
     Meter meter;
     std::vector<std::unique_ptr<juce::Label>> labels;

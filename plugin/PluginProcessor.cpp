@@ -9,7 +9,7 @@
 
 namespace {
 
-constexpr double kFadeSeconds = 0.010;   // POWER on and off
+constexpr double kFadeSeconds = 0.010;   // POWER, INPUT and a host's own bypass
 constexpr double kGlideSeconds = 0.020;  // INPUT LEVEL and MASTER VOLUME
 constexpr float kMeterFloorDb = -100.0f;
 constexpr double kMeterFallDbPerSecond = 20.0;
@@ -24,6 +24,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout makeParameters() {
     };
     juce::AudioProcessorValueTreeState::ParameterLayout all;
     all.add(button("power", "POWER", true),
+            std::make_unique<juce::AudioParameterChoice>(ParameterID("input_socket", 1), "INPUT",
+                                                         juce::StringArray{"1 (left)", "2 (right)"}, 0),
             std::make_unique<juce::AudioParameterFloat>(ParameterID("input_level", 1), "INPUT LEVEL",
                                                         juce::NormalisableRange<float>(-24.0f, 24.0f, 0.1f), 0.0f,
                                                         juce::AudioParameterFloatAttributes().withLabel("dB")),
@@ -36,9 +38,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout makeParameters() {
 
 RackProcessor::RackProcessor()
     : AudioProcessor(BusesProperties()
-                         .withInput("Guitar", juce::AudioChannelSet::mono())
+                         .withInput("Guitar", juce::AudioChannelSet::stereo())
                          .withOutput("Output", juce::AudioChannelSet::stereo())),
       params(*this, nullptr, "RackEight", makeParameters()), power(params.getRawParameterValue("power")),
+      inputSocket(params.getRawParameterValue("input_socket")),
       inputLevel(params.getRawParameterValue("input_level")), odOn(params.getRawParameterValue("od_on")),
       odTone(params.getRawParameterValue("od_tone")), odDrive(params.getRawParameterValue("od_drive")),
       odTurbo(params.getRawParameterValue("od_turbo")), masterVolume(params.getRawParameterValue("master_volume")) {}
@@ -79,30 +82,41 @@ void RackProcessor::prepareToPlay(double sampleRate, int maxBlock) {
     setLatencySamples(rack.latencySamples());
     for (auto& d : delay)
         d.prepare(rack.latencySamples());
-    dry.assign(static_cast<size_t>(block), 0.0f);
+    for (auto& d : dry)
+        d.assign(static_cast<size_t>(block), 0.0f);
     wet.assign(static_cast<size_t>(block), 0.0f);
 
     level.reset(sampleRate, kGlideSeconds);
     volume.reset(sampleRate, kGlideSeconds);
-    powerFade.reset(sampleRate, kFadeSeconds);
-    level.setCurrentAndTargetValue(inputGain());
-    volume.setCurrentAndTargetValue(masterGain());
-    powerFade.setCurrentAndTargetValue(setting(power) > 0.5f ? 1.0f : 0.0f);
+    for (auto* fade : {&powerFade, &socketFade, &sidesFade})
+        fade->reset(sampleRate, kFadeSeconds);
+    jump = true;
     fallPerSample = kMeterFallDbPerSecond / sampleRate;
     peakDb.store(kMeterFloorDb, std::memory_order_relaxed);
 }
 
-void RackProcessor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer&) {
+void RackProcessor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer&) { play(audio, false); }
+
+// A host's own bypass button: both channels as they came, but as late as the rack would make them.
+void RackProcessor::processBlockBypassed(juce::AudioBuffer<float>& audio, juce::MidiBuffer&) { play(audio, true); }
+
+void RackProcessor::play(juce::AudioBuffer<float>& audio, bool bypassed) noexcept {
     const juce::ScopedNoDenormals noDenormals;
-    if (dry.empty()) {  // not prepared
+    if (wet.empty()) {  // not prepared
         audio.clear();
         return;
     }
-    level.setTargetValue(inputGain());
-    volume.setTargetValue(masterGain());
-    powerFade.setTargetValue(setting(power) > 0.5f ? 1.0f : 0.0f);
+    const auto turnTo = [this](juce::SmoothedValue<float>& knob, float value) {
+        jump ? knob.setCurrentAndTargetValue(value) : knob.setTargetValue(value);
+    };
+    turnTo(level, inputGain());
+    turnTo(volume, masterGain());
+    turnTo(powerFade, setting(power) > 0.5f && !bypassed ? 1.0f : 0.0f);
+    turnTo(socketFade, setting(inputSocket) > 0.5f ? 1.0f : 0.0f);
+    turnTo(sidesFade, bypassed ? 1.0f : 0.0f);
+    jump = false;
     rack.setKnobs(knobs());
-    const int chunk = static_cast<int>(dry.size());
+    const int chunk = static_cast<int>(wet.size());
     for (int start = 0; start < audio.getNumSamples(); start += chunk)
         processChunk(audio, start, std::min(chunk, audio.getNumSamples() - start));
 }
@@ -116,11 +130,14 @@ void RackProcessor::processChunk(juce::AudioBuffer<float>& audio, int start, int
     float peak = 0.0f;
     const auto samples = static_cast<size_t>(count);
     for (size_t i = 0; i < samples; ++i) {
-        const float in = clean(left[i]), driven = in * level.getNextValue();
+        const float side[2] = {clean(left[i]), clean(right[i])}, late[2] = {delay[0].next(side[0]), delay[1].next(side[1])};
+        const float socket = socketFade.getNextValue(), apart = sidesFade.getNextValue();
+        const float driven = (side[0] + socket * (side[1] - side[0])) * level.getNextValue();
         peak = std::max(peak, std::abs(driven));
         wet[i] = driven * toVolts;
-        dry[i] = delay[0].next(in);
-        delay[1].next(clean(right[i]));  // only a host's own bypass plays this one
+        const float guitar = late[0] + socket * (late[1] - late[0]);
+        for (int c = 0; c < 2; ++c)
+            dry[c][i] = guitar + apart * (late[c] - guitar);
     }
     const double fallen = static_cast<double>(peakDb.load(std::memory_order_relaxed)) - fallPerSample * count;
     peakDb.store(std::max(juce::Decibels::gainToDecibels(peak, kMeterFloorDb), static_cast<float>(fallen)),
@@ -140,25 +157,11 @@ void RackProcessor::processChunk(juce::AudioBuffer<float>& audio, int start, int
     for (size_t i = 0; i < samples; ++i) {
         const float gain = volume.getNextValue() / toVolts, on = powerFade.getNextValue();
         const float rackOut = audible ? juce::jlimit(-ceiling, ceiling, wet[i] * gain) : 0.0f;
-        dry[i] += on * (rackOut - dry[i]);
+        for (auto& out : dry)
+            out[i] += on * (rackOut - out[i]);
     }
     for (int channel = 0; channel < audio.getNumChannels(); ++channel)
-        audio.copyFrom(channel, start, dry.data(), count);
-}
-
-// A host's own bypass button: both channels as they came, but as late as the rack would make them.
-void RackProcessor::processBlockBypassed(juce::AudioBuffer<float>& audio, juce::MidiBuffer&) {
-    const int inputs = getTotalNumInputChannels();
-    for (int channel = 0; channel < std::min(inputs, 2); ++channel) {
-        float* samples = audio.getWritePointer(channel);
-        for (int i = 0; i < audio.getNumSamples(); ++i)
-            samples[i] = delay[channel].next(std::isfinite(samples[i]) ? samples[i] : 0.0f);
-    }
-    if (inputs == 1 && audio.getNumChannels() > 1)
-        audio.copyFrom(1, 0, audio, 0, 0, audio.getNumSamples());
-    // Fade back in from here when the host switches the rack on again.
-    rackAwake = false;
-    powerFade.setCurrentAndTargetValue(0.0f);
+        audio.copyFrom(channel, start, dry[channel % 2].data(), count);
 }
 
 void RackProcessor::getStateInformation(juce::MemoryBlock& out) {

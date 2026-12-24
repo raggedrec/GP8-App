@@ -34,13 +34,15 @@ struct Host {
     juce::ScopedJuceInitialiser_GUI juce;
     RackProcessor rack;
     int inputs, outputs, position = 0;
+    int socket = 0;         // the input that the guitar is on: left or right
+    bool bypassed = false;  // by the host's own button
 
     explicit Host(int ins = 1, int outs = 2) : inputs(ins), outputs(outs) {
         REQUIRE(rack.setBusesLayout(layout(ins, outs)));
         rack.prepareToPlay(kRate, kBlock);
     }
 
-    // Plays signal(sample number) into the left input and returns every output channel.
+    // Plays signal(sample number) into one input and returns every output channel.
     template <typename Signal>
     std::vector<std::vector<double>> play(double seconds, Signal&& signal) {
         std::vector<std::vector<double>> out(static_cast<size_t>(outputs));
@@ -49,8 +51,8 @@ struct Host {
         for (int block = 0; block < static_cast<int>(seconds * kRate) / kBlock; ++block) {
             audio.clear();
             for (int i = 0; i < kBlock; ++i)
-                audio.setSample(0, i, static_cast<float>(signal(position++)));
-            rack.processBlock(audio, midi);
+                audio.setSample(socket, i, static_cast<float>(signal(position++)));
+            bypassed ? rack.processBlockBypassed(audio, midi) : rack.processBlock(audio, midi);
             for (int c = 0; c < outputs; ++c)
                 for (int i = 0; i < kBlock; ++i)
                     out[static_cast<size_t>(c)].push_back(audio.getSample(c, i));
@@ -133,6 +135,56 @@ TEST_CASE("a host's own bypass keeps the timing and both channels") {
     CHECK(audio.getSample(0, late) == Approx(0.5));
     CHECK(audio.getSample(1, late) == Approx(-0.25));
     CHECK(audio.getMagnitude(0, late) == 0.0f);
+}
+
+TEST_CASE("INPUT chooses the side of a stereo track that the guitar is on") {
+    for (const float power : {1.0f, 0.0f})
+        for (const int socket : {0, 1})
+            for (const int chosen : {0, 1}) {
+                CAPTURE(power, socket, chosen);
+                Host host(2, 2);
+                host.socket = socket;
+                set(host.rack, "power", power);
+                set(host.rack, "input_socket", static_cast<float>(chosen));
+                host.play(0.2, sine(220, 0.1));
+                const auto out = host.play(0.1, sine(220, 0.1));
+                for (const auto& speaker : out)
+                    CHECK((rms(speaker) > 0.01) == (socket == chosen));
+            }
+    Host mono(1, 2);
+    set(mono.rack, "input_socket", 1);
+    mono.play(0.2, sine(220, 0.1));
+    CHECK(rms(mono.play(0.1, sine(220, 0.1))[0]) > 0.01);  // there is only one to choose
+}
+
+TEST_CASE("INPUT and a host's own bypass switch without a click") {
+    const auto note = sine(200, 0.1);
+    const std::pair<const char*, void (*)(Host&, bool)> switches[] = {
+        {"INPUT", [](Host& h, bool on) { set(h.rack, "input_socket", on ? 1.0f : 0.0f); }},
+        {"bypass", [](Host& h, bool on) { h.bypassed = on; }},
+    };
+    for (const auto& [name, flick] : switches)
+        for (const float drive : {0.0f, 100.0f})
+            for (const int channels : {1, 2}) {
+                CAPTURE(name, drive, channels);
+                Host host(channels, 2);
+                set(host.rack, "od_drive", drive);
+                const auto before = host.play(0.5, note);
+                flick(host, true);
+                const auto there = host.play(0.1, note);
+                const auto between = host.play(0.1, note);
+                flick(host, false);
+                const auto back = host.play(0.1, note);
+                for (const size_t c : {0u, 1u}) {
+                    CAPTURE(c);
+                    const double steady = std::max(
+                        largestStep(std::vector<double>(before[c].end() - 4800, before[c].end())), largestStep(between[c]));
+                    CHECK(largestStep(there[c]) <= 1.5 * steady);
+                    CHECK(largestStep(back[c]) <= 1.5 * steady);
+                    CHECK(std::abs(there[c].front() - before[c].back()) <= 1.5 * steady);
+                    CHECK(std::abs(back[c].front() - between[c].back()) <= 1.5 * steady);
+                }
+            }
 }
 
 TEST_CASE("POWER switches without a click") {

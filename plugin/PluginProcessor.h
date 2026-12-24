@@ -50,6 +50,7 @@ private:
         float next(float in) noexcept;
     };
 
+    void play(juce::AudioBuffer<float>& audio, bool bypassed) noexcept;
     void processChunk(juce::AudioBuffer<float>& audio, int start, int count) noexcept;
     unit::OverdriveKnobs knobs() const noexcept;
     float setting(const std::atomic<float>* value) const noexcept { return value->load(std::memory_order_relaxed); }
@@ -59,10 +60,14 @@ private:
     unit::OverdriveUnit rack;
     bool rackAwake = false;
     Delay delay[2];
-    std::vector<float> dry, wet;
-    juce::SmoothedValue<float> level, volume, powerFade;
+    std::vector<float> dry[2], wet;
+    bool jump = true;  // the first block after prepareToPlay starts at the settings, without fading to them
+    juce::SmoothedValue<float> level, volume;
+    juce::SmoothedValue<float> powerFade;   // 1 is the rack, 0 is the guitar as it came
+    juce::SmoothedValue<float> socketFade;  // 0 is input 1, 1 is input 2
+    juce::SmoothedValue<float> sidesFade;   // 1 keeps left and right apart, for a host's own bypass
     std::atomic<float> peakDb{-100.0f};
     double fallPerSample = 0.0;
 
-    std::atomic<float>*power, *inputLevel, *odOn, *odTone, *odDrive, *odTurbo, *masterVolume;
+    std::atomic<float>*power, *inputSocket, *inputLevel, *odOn, *odTone, *odDrive, *odTurbo, *masterVolume;
 };

@@ -184,6 +184,15 @@ TEST_CASE("the panel carries no Roland names") {
     }
 }
 
+TEST_CASE("the INPUT switch flips between 1 and 2") {
+    Panel panel;
+    CHECK(panel.get("input_socket") == 0.0f);
+    panel.click("input_socket");
+    CHECK(panel.get("input_socket") == 1.0f);
+    panel.click("input_socket");
+    CHECK(panel.get("input_socket") == 0.0f);
+}
+
 TEST_CASE("there is no mute button inside another program") {
     Panel panel;
     CHECK(panel.find("mute") == nullptr);
@@ -204,6 +213,127 @@ TEST_CASE("the app starts muted, even if it was live when last closed") {
     panel.click("mute");
     CHECK(static_cast<bool>(app.getMuteInputValue().getValue()));
 }
+
+namespace {
+
+// A pretend audio interface with some inputs and two outputs.
+struct Interface : juce::AudioIODevice {
+    int sockets;
+    juce::BigInteger ins, outs;
+    juce::AudioIODeviceCallback* app = nullptr;
+    bool opened = false;
+
+    explicit Interface(int inputs) : AudioIODevice("Interface", "Pretend"), sockets(inputs) {}
+    juce::StringArray getOutputChannelNames() override { return {"Output 1", "Output 2"}; }
+    juce::StringArray getInputChannelNames() override {
+        juce::StringArray names;
+        for (int i = 1; i <= sockets; ++i)
+            names.add("Input " + juce::String(i));
+        return names;
+    }
+    juce::Array<double> getAvailableSampleRates() override { return {48000.0}; }
+    juce::Array<int> getAvailableBufferSizes() override { return {128}; }
+    int getDefaultBufferSize() override { return 128; }
+    juce::String open(const juce::BigInteger& in, const juce::BigInteger& out, double, int) override {
+        ins = in;
+        outs = out;
+        ins.setRange(sockets, 256, false);
+        outs.setRange(2, 256, false);
+        opened = true;
+        return {};
+    }
+    void close() override { opened = false; }
+    bool isOpen() override { return opened; }
+    void start(juce::AudioIODeviceCallback* callback) override {
+        app = callback;
+        if (app != nullptr)
+            app->audioDeviceAboutToStart(this);
+    }
+    void stop() override {
+        if (auto* was = std::exchange(app, nullptr))
+            was->audioDeviceStopped();
+    }
+    bool isPlaying() override { return app != nullptr; }
+    juce::String getLastError() override { return {}; }
+    int getCurrentBufferSizeSamples() override { return 128; }
+    double getCurrentSampleRate() override { return 48000.0; }
+    int getCurrentBitDepth() override { return 24; }
+    juce::BigInteger getActiveOutputChannels() const override { return outs; }
+    juce::BigInteger getActiveInputChannels() const override { return ins; }
+    int getOutputLatencyInSamples() override { return 0; }
+    int getInputLatencyInSamples() override { return 0; }
+
+    // Plays a guitar into one socket and returns the loudest sample out of each speaker.
+    std::array<float, 2> play(int socket) {
+        std::vector<std::array<float, 128>> in(static_cast<size_t>(sockets));
+        std::array<std::array<float, 128>, 2> out{};
+        std::vector<const float*> from;
+        std::vector<float*> to;
+        for (int i = 0; i < sockets; ++i)
+            if (ins[i])
+                from.push_back(in[static_cast<size_t>(i)].data());
+        for (int i = 0; i < 2; ++i)
+            if (outs[i])
+                to.push_back(out[static_cast<size_t>(i)].data());
+        std::array<float, 2> loudest{};
+        for (int block = 0, n = 0; block < 200; ++block) {
+            for (size_t i = 0; i < 128; ++i, ++n)
+                in[static_cast<size_t>(socket)][i] = 0.1f * std::sin(0.0288f * static_cast<float>(n % 48000));
+            app->audioDeviceIOCallbackWithContext(from.data(), static_cast<int>(from.size()), to.data(),
+                                                  static_cast<int>(to.size()), 128, {});
+            for (size_t c = 0; block > 100 && c < 2; ++c)
+                for (const float v : out[c])
+                    loudest[c] = std::max(loudest[c], std::abs(v));
+        }
+        return loudest;
+    }
+};
+
+struct InterfaceType : juce::AudioIODeviceType {
+    int sockets;
+    Interface*& made;
+    InterfaceType(int inputs, Interface*& device) : AudioIODeviceType("Pretend"), sockets(inputs), made(device) {}
+    void scanForDevices() override {}
+    juce::StringArray getDeviceNames(bool) const override { return {"Interface"}; }
+    int getDefaultDeviceIndex(bool) const override { return 0; }
+    int getIndexOfDevice(juce::AudioIODevice* device, bool) const override { return device != nullptr ? 0 : -1; }
+    bool hasSeparateInputsAndOutputs() const override { return false; }
+    juce::AudioIODevice* createDevice(const juce::String&, const juce::String&) override {
+        return made = new Interface(sockets);
+    }
+};
+
+}  // namespace
+
+// The app as it is on first start, with an ordinary interface and nothing changed in its audio settings.
+TEST_CASE("the app hears a guitar in either socket of an audio interface") {
+    for (const int sockets : {1, 2}) {
+        CAPTURE(sockets);
+        const juce::ScopedJuceInitialiser_GUI juce;
+        juce::PropertySet settings;
+        juce::StandalonePluginHolder app(&settings, false);
+        Interface* interface = nullptr;
+        app.deviceManager.addAudioDeviceType(std::make_unique<InterfaceType>(sockets, interface));
+        app.deviceManager.setCurrentAudioDeviceType("Pretend", true);
+        auto setup = app.deviceManager.getAudioDeviceSetup();
+        setup.inputDeviceName = setup.outputDeviceName = "Interface";
+        setup.useDefaultInputChannels = setup.useDefaultOutputChannels = true;
+        REQUIRE(app.deviceManager.setAudioDeviceSetup(setup, true) == juce::String());
+        REQUIRE(interface != nullptr);
+        REQUIRE(interface->isPlaying());
+
+        Panel panel(dynamic_cast<RackProcessor&>(*app.processor));
+        CHECK(interface->play(0)[0] < 1e-5f);  // muted
+        panel.click("mute");
+        app.getMuteInputValue().getValueSource().sendChangeMessage(true);  // now, not with the next message
+        for (int socket = 0; socket < sockets; ++socket) {
+            CAPTURE(socket);
+            for (const float speaker : interface->play(socket))
+                CHECK(speaker > 0.05f);
+            panel.click("input_socket");
+        }
+    }
+}
 #endif
 
 TEST_CASE("every control stays in view and clickable at any size") {
@@ -218,7 +348,8 @@ TEST_CASE("every control stays in view and clickable at any size") {
         limits->setBoundsForComponent(panel.editor.get(), {0, 0, width, 100}, false, false, false, true);
         CHECK(panel.editor->getWidth() == width);
         CHECK(panel.editor->getHeight() == Approx(width * 0.3).margin(1));
-        for (const char* id : {"effect3", "power", "turbo", "tone", "drive", "master", "input_level", "meter", "display"}) {
+        for (const char* id : {"effect3", "power", "turbo", "tone", "drive", "master", "input_level", "input_socket", "meter",
+                               "display"}) {
             INFO(id);
             auto& part = panel.part(id);
             CHECK(panel.editor->getLocalBounds().contains(
