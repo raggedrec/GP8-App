@@ -17,7 +17,7 @@ struct Panel {
     juce::ScopedJuceInitialiser_GUI juce;
     std::unique_ptr<RackProcessor> own;
     RackProcessor& rack;
-    std::unique_ptr<juce::AudioProcessorEditor> editor{rack.createEditorIfNeeded()};
+    std::unique_ptr<juce::AudioProcessorEditor> editor{rack.createEditorAndMakeActive()};
 
     Panel() : own(std::make_unique<RackProcessor>()), rack(*own) { editor->setVisible(true); }
     explicit Panel(RackProcessor& app) : rack(app) { editor->setVisible(true); }
@@ -66,10 +66,11 @@ struct Panel {
     // How many pixels of a part glow in the display's lit colour.
     int glowing(const juce::String& id) {
         const auto image = part(id).createComponentSnapshot(part(id).getLocalBounds());
+        const juce::Image::BitmapData pixels(image, juce::Image::BitmapData::readOnly);
         int count = 0;
-        for (int y = 0; y < image.getHeight(); ++y)
-            for (int x = 0; x < image.getWidth(); ++x)
-                count += image.getPixelAt(x, y).getRed() > 200 ? 1 : 0;
+        for (int y = 0; y < pixels.height; ++y)
+            for (int x = 0; x < pixels.width; ++x)
+                count += pixels.getPixelColour(x, y).getRed() > 200 ? 1 : 0;
         return count;
     }
 };

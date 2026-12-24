@@ -1,0 +1,37 @@
+# Runs on every push: the circuit files against Roland's published numbers, then every test.
+name: Checks
+
+on: push
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ngspice ninja-build xvfb \
+            libasound2-dev libjack-jackd2-dev ladspa-sdk libcurl4-openssl-dev libfreetype-dev libfontconfig1-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev \
+            libxi-dev libglu1-mesa-dev mesa-common-dev
+      - name: Check the circuits against Roland's published levels, in ngspice
+        run: python3 tools/make_reference.py --check
+      - name: Build
+        run: cmake -S . -B build -G Ninja && cmake --build build
+      - name: Test
+        run: xvfb-run -a ctest --test-dir build --output-on-failure -j4
+      - name: Check the plugin with pluginval
+        run: |
+          curl -sSfL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Linux.zip
+          unzip -q pluginval.zip -d pluginval
+          xvfb-run -a ./pluginval/pluginval --strictness-level 5 \
+            --validate "$PWD/build/RackEight_artefacts/Release/VST3/Rack Eight.vst3"

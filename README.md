@@ -1,1 +1,43 @@
-# GP8-App
+# Rack Eight
+
+A digital version of a 1987 guitar effects rack, as an app and as a plugin for Mac and Windows. Guitar in, processed sound out, live. Each original circuit is calculated part by part from its schematic. Nothing is a stand-in or a sample.
+
+**Status: stage 1 of 5.** The overdrive works, with both of its circuits and a simple version of the front panel. "Rack Eight" is a placeholder name.
+
+- **Try it:** [docs/TRYING-STAGE-1.md](docs/TRYING-STAGE-1.md)
+- **The design, and what comes next:** [docs/superpowers/specs/2026-12-24-gp8-digital-unit-design.md](docs/superpowers/specs/2026-12-24-gp8-digital-unit-design.md)
+
+This is an independent project. It is not affiliated with, endorsed by or sponsored by Roland Corporation. Roland and GP-8 are trademarks of their owner, and are named here only to say what the circuits are based on.
+
+## Where things are
+
+| Folder | What it holds |
+|---|---|
+| `circuits/` | The circuits as text. The app and ngspice (a standard circuit simulator) read the same files |
+| `engine/` | Solves a circuit, one sample at a time |
+| `unit/` | The rack: circuits joined together, knobs, switches, and every estimate in `UnitSettings.h` |
+| `plugin/` | The app, the plugin and the panel. The product name is in `Branding.h` |
+| `tests/` | Checks against Roland's service notes, against ngspice, and of everything a player can do |
+| `tools/` | `make_reference.py` runs ngspice. `bench.cpp` measures computer load |
+
+## Building and testing
+
+You need CMake 3.22 or later and a C++20 compiler. JUCE and Catch2 are downloaded for you.
+
+```bash
+cmake -S . -B build && cmake --build build --config Release --parallel
+```
+
+```bash
+ctest --test-dir build -C Release --output-on-failure
+```
+
+On Linux, install the packages listed in `.github/workflows/checks.yml` first. For the engine and the unit alone, which build much faster, add `-DBUILD_PLUGIN=OFF`.
+
+With ngspice installed, this checks the circuit files against Roland's published levels. Use `--write` instead to redo the reference values that the tests compare with.
+
+```bash
+python3 tools/make_reference.py --check
+```
+
+The Mac and Windows downloads are built on GitHub whenever `VERSION` changes. JUCE has its own licence: see <https://juce.com/get-juce/>.
