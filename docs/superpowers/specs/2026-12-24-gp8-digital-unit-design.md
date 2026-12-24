@@ -50,7 +50,7 @@ One window: the front of the rack. Every button and the dial work as they do on 
 
 - **Appearance**, from the photos: black brushed metal, white lettering, red WRITE label, green seven-segment bank and number, yellow group lights, and a dark two-line, 16-character display with red dot-matrix text.
 - **Branding [my call]:** no Roland name, logo or stripe, and "GP-8" is not used as the product name. Name and logo live in one place so they can be changed. Until the owner picks a name, the panel uses a plain working title.
-- **Strip below the panel [my call]:** input level with a meter, and Normal or Line Out. The rack had no input control, but audio interfaces vary widely, and how hard the guitar hits the circuits changes the distortion.
+- **Strip below the panel [my call]:** an INPUT switch (socket 1 or 2 of the audio interface, or the left or right side of a stereo track), input level with a meter, and Normal or Line Out. The rack had no input control, but audio interfaces vary widely, and how hard the guitar hits the circuits changes the distortion.
 - **"All knobs" [my call]:** a drawer, closed by default, showing every control at once. It is a convenience. The rack panel is the instrument.
 - **Power** bypasses the whole unit. **[my call]**
 

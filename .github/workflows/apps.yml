@@ -81,7 +81,7 @@ jobs:
       - name: Check the plugin with pluginval
         run: |
           curl -sSfL -o pluginval.zip "$PLUGINVAL/pluginval_Windows.zip"
-          unzip -q pluginval.zip
+          7z x pluginval.zip  # this machine has no unzip
           ./pluginval.exe --strictness-level 5 --validate "$(cygpath -w "$PWD/build/RackEight_artefacts/Release/VST3/Rack Eight.vst3")"
       - name: Pack
         run: |

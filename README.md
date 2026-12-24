@@ -1,6 +1,6 @@
 # Rack Eight
 
-A digital version of a 1987 guitar effects rack, as an app and as a plugin for Mac and Windows. Guitar in, processed sound out, live. Each original circuit is calculated part by part from its schematic. Nothing is a stand-in or a sample.
+A digital version of a 1987 guitar effects rack, as an app and as a plugin for Mac and Windows. Guitar in, processed sound out, live. Each original circuit is calculated part by part from its schematic, not copied from recordings. What is still an estimate, or simplified for now, is listed in the guide.
 
 **Status: stage 1 of 5.** The overdrive works, with both of its circuits and a simple version of the front panel. "Rack Eight" is a placeholder name.
 
