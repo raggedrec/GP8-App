@@ -1,6 +1,6 @@
 # Digital GP-8: design
 
-Status: waiting for approval. Nothing is built yet.
+Status: approved by the owner on 2026-12-24. Stage 1 is next.
 
 Each decision is marked **[asked]** (the owner said it) or **[my call]** (proposed here, open to correction).
 
@@ -89,37 +89,39 @@ Input amp > Dynamic Filter > Compressor > Overdrive > Distortion > Phaser > Equa
 
 ### Controls
 
-The number is the one the rack uses for pedal assignment. "Voltage" is what the rack's processor sent to the circuit across the control's range (service notes page 7, Table B). The table's worked example steps evenly, so values between the ends are treated as a straight line.
+The number is the one the rack uses for pedal assignment. "Voltage" is what the rack's processor sent to the circuit across the control's range (service notes page 7, Table B). The worked example drawn in the table steps evenly, so values between the ends are treated as a straight line.
+
+**Corrected while planning stage 1.** Table B contradicts itself: its printed legend has the two symbols for the 0–100 controls swapped compared with its own drawing. The drawing is right. In the overdrive circuit, 0 V on DRIVE gives the most gain and 5 V on TONE gives the most treble, and page 10 shows nothing that inverts the signals in between. The column below follows the drawing. Each later effect is checked against its own circuit in its own stage.
 
 | # | Effect | Control | Range | Voltage |
 |---|---|---|---|---|
-| 1 | Dynamic Filter | SENS | 0–100 | 5 V to 0 V |
-| 2 | | CUTOFF FREQ | 0–100 | 0 V to 5 V |
-| 3 | | Q | 0–100 | 0 V to 5 V |
+| 1 | Dynamic Filter | SENS | 0–100 | 0 V to 5 V |
+| 2 | | CUTOFF FREQ | 0–100 | 5 V to 0 V |
+| 3 | | Q | 0–100 | 5 V to 0 V |
 | 4 | | UP/DOWN | DOWN, UP | 5 V, 0 V |
-| 5 | Compressor | ATTACK | 0–100 | 5 V to 0 V |
-| 6 | | SUSTAIN | 0–100 | 5 V to 0 V |
-| 7 | Overdrive | TONE | 0–100 | 5 V to 0 V |
-| 8 | | DRIVE | 0–100 | 0 V to 5 V |
+| 5 | Compressor | ATTACK | 0–100 | 0 V to 5 V |
+| 6 | | SUSTAIN | 0–100 | 0 V to 5 V |
+| 7 | Overdrive | TONE | 0–100 | 0 V to 5 V |
+| 8 | | DRIVE | 0–100 | 5 V to 0 V |
 | 9 | | TURBO | OFF, ON | 0 V, 5 V |
-| 10 | Distortion | TONE | 0–100 | 5 V to 0 V |
-| 11 | | DIST | 0–100 | 0 V to 5 V |
-| 12 | Phaser | RATE | 0–100 | 5 V to 0 V |
-| 13 | | DEPTH | 0–100 | 5 V to 0 V |
-| 14 | | RESONANCE | 0–100 | 5 V to 0 V |
-| 15 | Equalizer | HI.LEVEL | -50 to +50 | 5 V to 0 V |
-| 16 | | MID.LEVEL | -50 to +50 | 5 V to 0 V |
-| 17 | | LO.LEVEL | -50 to +50 | 5 V to 0 V |
-| 18 | | OUT LEVEL | 0–100 | 5 V to 0 V |
-| 19 | Delay | E.LEVEL | 0–100 | 5 V to 0 V |
+| 10 | Distortion | TONE | 0–100 | 0 V to 5 V |
+| 11 | | DIST | 0–100 | 5 V to 0 V |
+| 12 | Phaser | RATE | 0–100 | 0 V to 5 V |
+| 13 | | DEPTH | 0–100 | 0 V to 5 V |
+| 14 | | RESONANCE | 0–100 | 0 V to 5 V |
+| 15 | Equalizer | HI.LEVEL | -50 to +50 | 0 V to 5 V |
+| 16 | | MID.LEVEL | -50 to +50 | 0 V to 5 V |
+| 17 | | LO.LEVEL | -50 to +50 | 0 V to 5 V |
+| 18 | | OUT LEVEL | 0–100 | 0 V to 5 V |
+| 19 | Delay | E.LEVEL | 0–100 | 0 V to 5 V |
 | 20 | | D.TIME | 0–1000 ms, 1 ms steps | digital |
-| 21 | | F.BACK | 0–100 | 5 V to 0 V |
+| 21 | | F.BACK | 0–100 | 0 V to 5 V |
 | 22 | Chorus | RATE | 0–100 | digital, not documented |
 | 23 | | DEPTH | 0–100 | digital, not documented |
-| 24 | | E.LEVEL | 0–100 | 5 V to 0 V |
+| 24 | | E.LEVEL | 0–100 | 0 V to 5 V |
 | 25 | | PRE DELAY | 0–100 | digital, not documented |
-| 26 | | F.BACK | 0–100 | 5 V to 0 V |
-| 27 | Master | VOLUME | 0–100 | 5 V to 0 V |
+| 26 | | F.BACK | 0–100 | 0 V to 5 V |
+| 27 | Master | VOLUME | 0–100 | 0 V to 5 V |
 
 ### How each part is built
 
@@ -131,6 +133,10 @@ The number is the one the rack uses for pedal assignment. "Voltage" is what the 
 ### A known error in Roland's schematic
 
 The schematic labels VR2 "Turbo Off gain" and VR4 "Turbo On gain". The adjustment page says the opposite. The circuit settles it in favour of the adjustment page: with TURBO at 5 V, IC66a goes low and IC66b goes high, which turns on Q19 and selects the two-stage path whose gain VR2 sets. **Two-stage path = Turbo ON. Single-stage path with the zener diodes = Turbo OFF.**
+
+### A known error in Roland's voltage table
+
+See the note under Controls. Following the printed legend would have made DRIVE and TONE work backwards.
 
 ## How we know it is right
 
@@ -171,7 +177,9 @@ All of these sit in one settings file, so recordings from a real unit could corr
 | DRIVE between 0 and 100. A light-controlled resistor (P1501) sets it, and no response curve has been found | Fix 100 with Roland's test levels. Use a typical curve for that kind of part below it |
 | Chorus RATE, DEPTH and PRE DELAY in real units | Estimate from Boss choruses of the period and public demos, then tune by ear |
 | Delay sample rate | Pick one that meets the published 12 kHz response |
-| Gain-control chips (M5241L, M5207L, µPC1252H2) | Datasheets if found, otherwise standard behaviour for that type of chip |
+| Gain-control chips | M5241L: settled from Mitsubishi's datasheet. M5207L and µPC1252H2: datasheets if found, otherwise standard behaviour for that type of chip |
+| Capacitance of the overdrive's zener diodes | 150 pF, typical for the type. NEC does not publish it. It only affects quiet notes above about 6 kHz |
+| Hiss | Not simulated |
 | Variation between individual transistors | Mid-range values, adjusted as Roland's page 9 does |
 
 ## Factory patches
