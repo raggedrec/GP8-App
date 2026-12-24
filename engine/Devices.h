@@ -23,16 +23,23 @@ inline Curve softExp(double volts, double scale) noexcept {
     return {x > limit ? e * (1.0 + x - limit) : e, e / scale};
 }
 
+// Current through a junction, and its slope. Backwards, an ordinary junction passes less than a picoamp, so that is
+// skipped. A zener's soft breakdown is described by a junction that passes far more, and is kept.
+inline Curve junction(double volts, double saturation, double slopeVolts) noexcept {
+    constexpr double picoamp = 1e-12;
+    if (volts <= 0.0 && saturation < picoamp)
+        return {0.0, 0.0};
+    const auto e = softExp(volts, slopeVolts);
+    return {saturation * (e.value - 1.0), saturation * e.slope};
+}
+
 struct Diode {
     double saturation, slopeVolts;
 
     explicit Diode(const Model& m) : saturation(m.values.at("is")), slopeVolts(m.values.at("n") * kThermalVolts) {}
 
     // Current from anode to cathode.
-    Curve current(double volts) const noexcept {
-        const auto e = softExp(volts, slopeVolts);
-        return {saturation * (e.value - 1.0), saturation * e.slope};
-    }
+    Curve current(double volts) const noexcept { return junction(volts, saturation, slopeVolts); }
 };
 
 struct Jfet {
@@ -60,10 +67,7 @@ struct Jfet {
     }
 
     // Current from the gate into the source or the drain. It flows on hard playing.
-    Curve gate(double volts) const noexcept {
-        const auto e = softExp(volts, kThermalVolts);
-        return {saturation * (e.value - 1.0), saturation * e.slope};
-    }
+    Curve gate(double volts) const noexcept { return junction(volts, saturation, kThermalVolts); }
 };
 
 struct Pnp {
@@ -72,10 +76,8 @@ struct Pnp {
     explicit Pnp(const Model& m)
         : saturation(m.values.at("is")), forwardGain(m.values.at("bf")), reverseGain(m.values.at("br")) {}
 
-    Curve junction(double volts) const noexcept {
-        const auto e = softExp(volts, kThermalVolts);
-        return {saturation * (e.value - 1.0), saturation * e.slope};
-    }
+    // Either junction, from the emitter or the collector to the base.
+    Curve intoBase(double volts) const noexcept { return junction(volts, saturation, kThermalVolts); }
 };
 
 // One half of an M5241L. Mitsubishi's datasheet gives the gain curve and the overload point.
@@ -85,11 +87,10 @@ struct ToneChip {
 
     static double gain(double controlVolts) noexcept { return 1.0 / (1.0 + std::exp(-controlVolts / kThermalVolts)); }
 
-    static Curve current(double inputVolts) noexcept {  // before the gain
-        const double amps = inputVolts / kInputOhms;
-        if (std::abs(amps) >= kMostAmps)
-            return {std::copysign(kMostAmps, amps), 0.0};
-        return {amps, 1.0 / kInputOhms};
+    // -1 or 1 when the input is too strong to pass, 0 otherwise.
+    static int overload(double inputVolts) noexcept {
+        constexpr double most = kMostAmps * kInputOhms;
+        return inputVolts >= most ? 1 : inputVolts <= -most ? -1 : 0;
     }
 };
 

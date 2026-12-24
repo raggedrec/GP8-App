@@ -66,3 +66,6 @@ if(BUILD_TESTING)
         REFERENCE_CSV="${CMAKE_SOURCE_DIR}/tests/reference/overdrive.csv")
     catch_discover_tests(unit_tests)
 endif()
+
+add_executable(bench tools/bench.cpp)
+target_link_libraries(bench PRIVATE unit_program)

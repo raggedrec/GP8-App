@@ -3,6 +3,9 @@
 // Each capacitor becomes a resistor plus a remembered current (the trapezoidal rule). Nodes that touch only fixed
 // resistors, capacitors and op-amps are worked out ahead of time in prepare(), so each sample only solves for the
 // "kept" nodes: those that touch a transistor, a diode, a tone chip or a part whose value can change.
+//
+// Most nodes are not connected to each other, so most of every matrix is zero. prepare() lists the entries that are
+// not, and the steps that solving them takes. process() just follows the lists.
 #pragma once
 
 #include "engine/Devices.h"
@@ -33,61 +36,89 @@ public:
     Stats stats() const noexcept { return counts; }
 
 private:
-    // Any voltage in the circuit is a weighted sum of: the kept nodes, each capacitor's memory, the input, and 1.
+    // Any voltage in the circuit is a weighted sum of the entries of "state": the kept nodes, each capacitor's
+    // memory, the input, and 1.
     struct Reduced {
         std::vector<double> matrix;   // kept x kept, fixed parts only
-        std::vector<double> sources;  // kept x (caps + 2)
-        std::vector<double> rows;     // nodes x (kept + caps + 2)
+        std::vector<double> sources;  // kept x state
+        std::vector<double> rows;     // nodes x state
+    };
+    // Weighted sums with the zero weights left out.
+    struct SparseRows {
+        std::vector<int> start{0}, column;
+        std::vector<double> weight;
+        void add(const std::vector<double>& row);
+        double sum(size_t row, const double* values) const noexcept;
     };
     struct Capacitor {
         int a, b, param;
         double farads, conductance;
     };
-    struct Resistor {  // only those whose value can change
-        int a, b, param;
-        double conductance;
-    };
 
-    // One leg of a nonlinear part. Its voltage is solved if it is a kept node, and already known otherwise.
-    struct Leg {
-        int keptIndex, node;
+    // Where a part adds to the equations. matrix[i][j] is the entry for the current out of leg i and the voltage of
+    // leg j. Legs that are not kept nodes point at spare entries that nothing reads.
+    template <int Legs>
+    struct Place {
+        int volts[Legs];  // position in "state"
+        int row[Legs];
+        int matrix[Legs][Legs];
     };
-    struct JfetPart { Leg drain, gate, source; Jfet device; };
-    struct PnpPart { Leg collector, base, emitter; Pnp device; };
-    struct DiodePart { Leg anode, cathode; Diode device; };
-    struct ChipPart { Leg in, out; int param; double gain; };
+    struct JfetPart { Place<3> normal, swapped; Jfet device; };  // drain, gate, source; and source, gate, drain
+    struct PnpPart { Place<3> at; Pnp device; };                 // collector, base, emitter
+    struct DiodePart { Place<2> at; Diode device; };             // anode, cathode
+    struct ChipPart { Place<2> at; int param; double gain; int overload; };  // in, out
+    struct VariablePart { Place<2> at; int param; bool isCapacitor; double conductance; size_t capacitor; };
 
-    // The equations of the kept nodes for one pass: their matrix, with the right-hand side as a last column.
-    class Equations;
+    // The steps of elimination for one kept node, with every entry that is always zero left out.
+    struct Pair { int target, source; };
+    struct RowStep { int factor, row, firstPair, lastPair; };
+    struct Pivot { int row, diagonal, firstStep, lastStep, firstBack, lastBack; };
 
     Reduced reduce(bool capacitorsOpen) const;
-    const double* row(const Reduced& r, int node) const { return r.rows.data() + static_cast<size_t>(node) * width(); }
-    size_t width() const { return kept.size() + capacitors.size() + 2; }
-    double voltage(const Reduced& r, int node, const std::vector<double>& memory) const noexcept;
-    double voltage(Leg leg) const noexcept;
-    void loadLinear(const Reduced& r, bool capacitorsOpen, double leak, const std::vector<double>& memory) noexcept;
-    void addDevices(Equations& equations) const noexcept;
-    bool solveKept(int mostPasses) noexcept;
+    void plan(const Reduced& running, const Reduced& resting);
+    int statePosition(int node) const;
+    template <size_t Legs> Place<static_cast<int>(Legs)> place(const int (&nodes)[Legs]) const;
+    void placeParts();
+    void applyVariables() noexcept;
+
+    enum Mode { kRunning, kResting };
+    bool solveKept(Mode mode, int mostPasses, double leak = 0.0) noexcept;
+    void addDevices() noexcept;
+    bool chipsStayed() const noexcept;
+    bool eliminate() noexcept;  // leaves the moves in "residual"
 
     Netlist net;
     int inputNode, outputNode;
-    double rate = 0.0, input = 0.0;
+    double rate = 0.0;
 
     std::vector<int> kept;       // node numbers
     std::vector<int> keptIndex;  // node number to position in kept, or -1
     std::vector<double> known;   // supply voltage of each node, or NaN if it has to be solved
     std::vector<Capacitor> capacitors;
-    std::vector<Resistor> variable;
+
     std::vector<JfetPart> jfets;
     std::vector<PnpPart> pnps;
     std::vector<DiodePart> diodes;
     std::vector<ChipPart> chips;
+    std::vector<VariablePart> variables;
 
-    Reduced running, resting;
-    std::vector<double> volts, previous;      // kept nodes, last solution
-    std::vector<double> restVolts;            // kept nodes, settled
-    std::vector<double> memory, lastMemory;   // one per capacitor
-    std::vector<double> linear, work;         // kept x (kept + 1): without and with the devices
+    // The matrix is stored as a list of the entries that can be other than zero, plus one spare.
+    std::vector<int> slot;                       // row x column to entry number
+    std::vector<Pair> entries;                   // row and column of each entry
+    size_t linearEntries = 0;                    // the first ones, which the resistors and capacitors use
+    std::vector<double> fixed[2], live[2];       // by Mode: without and with the parts that can change
+    std::vector<double> matrix;                  // with the devices too
+    std::vector<Pivot> pivots;
+    std::vector<RowStep> steps;
+    std::vector<Pair> pairs, back;               // back: entry and row
+
+    SparseRows sources[2], drops[2], output;     // by Mode
+    std::vector<double> nodeRows;
+
+    std::vector<double> state;                   // see Reduced. The supply voltages follow after the 1
+    std::vector<double> lastMemory;              // the capacitor memory that the last solution used
+    std::vector<double> before, restVolts;       // the kept nodes, one sample ago and settled
+    std::vector<double> right, residual, inverse;
     Stats counts;
 };
 
