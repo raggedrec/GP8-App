@@ -78,15 +78,26 @@ unit::Knobs only(Effect unit::Knobs::* effect, const Effect& knobs) {
 }
 unit::Knobs overdrive(const unit::OverdriveKnobs& knobs) { return only(&unit::Knobs::overdrive, knobs); }
 
-unit::Knobs everything(bool turbo) {
+unit::Knobs firstSix(bool turbo) {
     return {{true, 50, 50, 50, true}, {true, 50, 100}, {true, 50, 100, turbo}, {true, 50, 100}, {true, 50, 100, 100},
             {true, 50, 50, 50, 70}};
 }
+unit::Knobs everything(bool turbo) {
+    auto k = firstSix(turbo);
+    k.delay = {true, 100, 300, 60};
+    k.chorus = {true, 50, 100, 100, 50, 60};
+    return k;
+}
 
-// Three of the rack's own sounds, from the charts in its owner's manual, without their delay and chorus.
-const unit::Knobs kCountryPickin{{}, {true, 0, 13}, {false}, {}, {}, {true, 20, 4, -13, 100}},
-    kLeadGuitar2{{}, {true, 87, 36}, {true, 53, 61, true}, {}, {}, {true, 21, 13, 20, 60}},
-    kPassingPhase{{}, {true, 100, 27}, {false}, {}, {true, 38, 52, 64}, {true, 20, 20, -4, 68}};
+// Some of the rack's own sounds, whole, from the chart in its owner's manual.
+const unit::Knobs kTuneUp{{}, {true, 100, 100}, {false}, {}, {}, {true, 20, 10, -3, 73}, {true, 74, 251, 57},
+                          {true, 52, 40, 75, 100, 62}, 19},
+    kPassingPhase{{}, {true, 100, 27}, {false}, {}, {true, 38, 52, 64}, {true, 20, 20, -4, 68}, {true, 49, 200, 51}, {}, 54},
+    kLeadGuitar2{{}, {true, 87, 36}, {true, 53, 61, true}, {}, {}, {true, 21, 13, 20, 60}, {true, 52, 276, 53},
+                 {true, 7, 38, 100, 78, 0}, 50},
+    kChorusOvertone{{}, {true, 80, 54}, {true, 63, 32, true}, {}, {}, {true, 10, 8, 20, 65}, {true, 55, 272, 51},
+                    {true, 33, 53, 100, 100, 60}, 21},
+    kDigitalChorus{{}, {}, {false}, {}, {}, {}, {}, {true, 38, 58, 100, 35, 0}, 65};
 
 }  // namespace
 
@@ -116,13 +127,18 @@ int main(int argc, char** argv) {
         {"DISTORTION alone", only(&unit::Knobs::distortion, {true, 50, 100}), strum},
         {"PHASER alone", only(&unit::Knobs::phaser, {true, 50, 100, 100}), strum},
         {"EQUALIZER alone", only(&unit::Knobs::equalizer, {true, 50, 50, 50, 70}), strum},
-        {"A-2-2 Country Pickin (clean)", kCountryPickin, strum},
-        {"A-1-5 Lead Guitar 2 (lead)", kLeadGuitar2, strum},
+        {"DIGITAL DELAY alone", only(&unit::Knobs::delay, {true, 100, 300, 60}), strum},
+        {"DIGITAL CHORUS alone", only(&unit::Knobs::chorus, {true, 50, 100, 100, 50, 60}), strum},
+        {"A-1-1 Tune Up? (clean)", kTuneUp, strum},
         {"A-1-4 Passing Phase (phased)", kPassingPhase, strum},
-        {"All six on, Turbo ON", everything(true), strum},
-        {"All six on, Turbo OFF", everything(false), strum},
-        {"All six on, INPUT LEVEL +24", everything(false), flatOut},
-        {"All six on, silence after playing", everything(false), silence},
+        {"A-1-5 Lead Guitar 2 (lead)", kLeadGuitar2, strum},
+        {"A-3-5 Chorus Overtone (lead)", kChorusOvertone, strum},
+        {"A-8-5 Digital Chorus", kDigitalChorus, strum},
+        {"The first six on, Turbo OFF", firstSix(false), strum},
+        {"All eight on, Turbo ON", everything(true), strum},
+        {"All eight on, Turbo OFF", everything(false), strum},
+        {"All eight on, INPUT LEVEL +24", everything(false), flatOut},
+        {"All eight on, silence after playing", everything(false), silence},
         {"Every effect off", overdrive({false, 50, 100, true}), strum},
     };
     double strumming = 0.0;  // the dearest row above this one that is played

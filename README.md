@@ -2,7 +2,7 @@
 
 A digital version of a 1987 guitar effects rack, as an app and as a plugin for Mac and Windows. Guitar in, processed sound out, live. Each original circuit is calculated part by part from its schematic, not copied from recordings. What is still an estimate, or simplified for now, is listed in the guide.
 
-**Status: stage 2 of 5.** The six analog effects work: Dynamic Filter, Compressor, Overdrive, Distortion, Phaser and Equalizer. Digital Delay and Digital Chorus come next. "Rack Eight" is a placeholder name.
+**Status: stage 3 of 5.** All eight effects work: Dynamic Filter, Compressor, Overdrive, Distortion, Phaser, Equalizer, Digital Delay and Digital Chorus, in stereo, with both of the original's outputs. The full front panel and the 128 memories come next. "Rack Eight" is a placeholder name.
 
 - **Try it:** [docs/TRYING-IT.md](docs/TRYING-IT.md)
 - **The design, and what comes next:** [docs/superpowers/specs/2026-12-24-gp8-digital-unit-design.md](docs/superpowers/specs/2026-12-24-gp8-digital-unit-design.md)

@@ -124,7 +124,7 @@ twice the ohms.
 | Steps | 12 bits over 0 to 5 V, 1.22 mV each | Certain: the schematic |
 | Rate | 2 MHz / 64 = 31.25 kHz | Likely. 32,768 words then last 1049 ms, just over the 1000 ms Roland states. Boss's RDD-10 has the same chip and half the words, and gives 400 ms at 40 kHz |
 | D.TIME | Whole words, at least one | Likely |
-| Changing D.TIME | Echo and feedback go silent for 33 ms with 10 ms fades. The reading place jumps, with no slide in pitch | Certain for the silence, likely for the jump |
+| Changing D.TIME | Echo and feedback go silent for 33 ms with 10 ms fades. The reading place jumps once the echo has faded out, with no slide in pitch | Certain for the silence, likely for the jump, a guess for its moment |
 | Delay switched off | The echo stops at once. The memory goes on recording silence, so an echo that was in it can still be heard if the delay comes back within D.TIME | Likely |
 
 **The chorus chip, MB654119.** No data sheet exists. Boss's RCE-10 has the same chip on the same 4 MHz, and Roland published
@@ -139,7 +139,9 @@ its figures: [owner's manual](http://cdn.roland.com/assets/media/pdf/RCE-10_OM.p
 | RATE 0 to 100 | 0.1 to 14 Hz, equal ratios | The ends are Roland's for the RCE-10. The curve is a guess, see below |
 | Shape of the movement | Triangle | Guess: a steady pitch shift either way, usual at Boss |
 | DEPTH 0 to 100 | 0 to 5 ms from end to end, in a straight line, on top of PRE DELAY | **Guess** |
-| Between two words | A straight line, then 12 bits again | Likely: the memory bus has 4 more bits than the ladder |
+| Between two words, while it moves | A straight line, then 12 bits again | Likely: the memory bus has 4 more bits than the ladder |
+| PRE DELAY | Whole words | Likely: halfway between two words a straight line costs 7 dB at 15 kHz, and Roland gives 40 Hz to 15 kHz, +0 / −3 dB |
+| Turning PRE DELAY or DEPTH | Glides there in 30 ms | Ours |
 
 **Why equal ratios for RATE.** The owner's manual lists Roland's factory sounds:
 
