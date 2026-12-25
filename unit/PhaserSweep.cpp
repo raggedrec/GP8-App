@@ -50,10 +50,10 @@ double PhaserSweep::next() noexcept {
 }
 
 void NoiseLevel::prepare(double rate) {
-    inputStep = shareIn(1.0 / rate, kNoiseInputOhms * 10e-6);  // C116 and C118
-    averageStep = shareIn(1.0 / rate, 10e3 * 1e-6);            // 10K in the chip, C115 and C120
-    riseStep = shareIn(1.0 / rate, 10.0 * 10e-6);              // C114 and C119, charged at once
-    fallStep = shareIn(1.0 / rate, 10e3 * 10e-6);              // and emptied through 10K in the chip
+    inputStep = shareIn(1.0 / rate, kNoiseInputOhms * 10e-6);  // C116 and C118 in the phaser
+    averageStep = shareIn(1.0 / rate, rise);
+    riseStep = shareIn(1.0 / rate, fall / 1000.0);  // the second capacitor fills through 10 ohm
+    fallStep = shareIn(1.0 / rate, fall);           // and empties through 10K
     reset();
 }
 

@@ -1,5 +1,6 @@
 // The parts next to the two digital chips: steep filters, 12-bit converters and the noise reduction.
 #include "Signals.h"
+#include "unit/Converter.h"
 #include "unit/Effect.h"
 #include "unit/ExactFilter.h"
 
@@ -8,6 +9,7 @@
 
 #include <fstream>
 #include <sstream>
+#include <string_view>
 
 using Catch::Approx;
 using unit::SmoothFilter;
@@ -134,4 +136,108 @@ TEST_CASE("the exact filters start settled") {
         CHECK(std::abs(in.next(1.0) - steady) < 1e-9);
         CHECK(std::abs(out.next()) < 1e-9);  // its first capacitor keeps the steady 2.5 V out
     }
+}
+
+TEST_CASE("12 bits over 5 volts") {
+    CHECK(unit::toCode(0.0) == 0);
+    CHECK((unit::toCode(2.5) == 2047 || unit::toCode(2.5) == 2048));
+    CHECK(unit::toCode(5.0) == 4095);
+    CHECK(unit::toCode(-1.0) == 0);
+    CHECK(unit::toCode(9.0) == 4095);
+    double worst = 0.0;
+    for (int i = 0; i <= 5000; ++i)
+        worst = std::max(worst, std::abs(unit::fromCode(unit::toCode(0.001 * i)) - 0.001 * i));
+    CHECK(worst < 0.00062);
+}
+
+TEST_CASE("the chip's clock keeps its own time") {
+    for (const double rate : {88200.0, 96000.0, 192000.0})
+        for (const double chip : {31250.0, 50000.0}) {
+            CAPTURE(rate, chip);
+            unit::ChipClock clock;
+            clock.prepare(rate, chip);
+            std::vector<double> ticks;
+            for (int i = 0; i < static_cast<int>(rate); ++i)
+                if (const auto when = clock.tick()) {
+                    REQUIRE(*when >= 0.0);
+                    REQUIRE(*when <= 1.0);
+                    ticks.push_back(i + *when);
+                }
+            CHECK(std::abs(static_cast<double>(ticks.size()) - chip) <= 1.0);
+            double worst = 0.0;
+            for (size_t i = 1; i < ticks.size(); ++i)
+                worst = std::max(worst, std::abs(ticks[i] - ticks[i - 1] - rate / chip));
+            CHECK(worst < 1e-9);
+        }
+}
+
+namespace {
+// Both sides of a converter, with nothing in between: no memory, no feedback.
+struct Straight {
+    unit::ConverterInput in;
+    unit::ConverterOutput out;
+    unit::ChipClock clock;
+    std::vector<int> codes;
+
+    Straight(std::string_view stretch, double chipHz) : out(stretch) {
+        in.prepare(96000.0);
+        out.prepare(96000.0);
+        clock.prepare(96000.0, chipHz);
+        out.reset(in.restingCode());
+    }
+    double next(double volts) {
+        in.next(volts, 0.0);
+        const auto when = clock.tick();
+        if (!when)
+            return out.next();
+        codes.push_back(in.codeAt(*when));
+        return out.next(codes.back(), *when);
+    }
+    std::vector<double> play(double seconds, double hz, double peak) {
+        std::vector<double> wave;
+        for (int i = 0; i < static_cast<int>(seconds * 96000.0); ++i)
+            wave.push_back(next(peak * std::sin(2.0 * std::numbers::pi * std::fmod(hz * i / 96000.0, 1.0))));
+        return wave;
+    }
+};
+}  // namespace
+
+// ngspice makes it 3.06 dB louder at 0.01 V and 3.18 dB at the others.
+TEST_CASE("squeezed and stretched, a note comes back as it was") {
+    for (const auto& [stretch, chipHz] : {std::pair{circuits::kDelayStretch, 31250.0}, std::pair{circuits::kChorusStretch, 50000.0}}) {
+        std::vector<double> gains;
+        for (const double peak : {0.01, 0.1, 1.0, 3.0}) {
+            CAPTURE(chipHz, peak);
+            Straight converters(stretch, chipHz);
+            converters.play(0.5, 1000, peak);
+            const auto wave = converters.play(0.2, 1000, peak);
+            gains.push_back(toDb(amplitudeAt(wave, 96000.0, 1000) / peak));
+            // What is neither the note nor one of its overtones.
+            double all = std::pow(rms(wave), 2.0), whole = 0.0;
+            for (int n = 1; n <= 40; ++n)
+                whole += std::pow(amplitudeAt(wave, 96000.0, 1000.0 * n), 2.0) / 2.0;
+            CHECK(10.0 * std::log10((all - whole) / whole) < -40.0);
+            CHECK(converters.in.unsolved() + converters.out.unsolved() == 0);
+        }
+        CAPTURE(gains[0], gains[1], gains[2], gains[3]);
+        for (const double gain : gains)
+            CHECK(gain == Approx(3.15).margin(0.15));
+    }
+}
+
+// Service notes page 9: 1 kHz at +6 dBm into RETURN, which makes 12.15 V here, clips the same at both ends.
+TEST_CASE("Roland: the converters clip evenly") {
+    Straight converters(circuits::kDelayStretch, 31250.0);
+    converters.play(1.0, 1000, 12.15);
+    converters.codes.clear();
+    converters.play(0.5, 1000, 12.15);
+    const auto count = [&](int code) { return static_cast<double>(std::count(converters.codes.begin(), converters.codes.end(), code)); };
+    REQUIRE(count(0) > 100);
+    CHECK(count(4095) / count(0) == Approx(1.0).margin(0.1));
+}
+
+TEST_CASE("the converters are silent without sound") {
+    Straight converters(circuits::kDelayStretch, 31250.0);
+    const auto wave = converters.play(0.2, 0, 0.0);
+    CHECK(rms(wave) < 1e-6);
 }

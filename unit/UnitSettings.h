@@ -31,10 +31,14 @@ inline constexpr double kPhaserVoltsPerOctave = 0.019;           // Published
 inline constexpr double kPhaserRestVolts = -0.073;     // Fitted: trimmer VR7, to the waveform on service notes page 9
 inline constexpr double kPhaserRestOhms = 53.5e3;      // Derived: R376 and what VR7, R361 and R362 add to it
 
-// The phaser's noise reduction (NE572).
+// The noise reduction (NE572) in the phaser, delay and chorus.
 inline constexpr double kNoiseInputOhms = 22.27e3;     // Derived: 22K outside (R222, R226), and NE572 data sheet
 inline constexpr double kNoiseLeastAmps = 0.1e-6;      // Estimate: what the rectifier finds in silence
 inline constexpr double kNoiseMostAmps = 300e-6;       // Published
+
+// The noise reduction (NE572) next to the delay's and the chorus's converters.
+inline constexpr double kConverterRiseSeconds = 0.001;  // Derived: 10K in the chip x 0.1 uF (C189, C192), page 15
+inline constexpr double kConverterFallSeconds = 0.068;  // Derived: 10K in the chip x 6.8 uF (C188, C193)
 
 // How fast knobs and switches act.
 inline constexpr double kToneKnobSeconds = 0.0221;     // Derived: 4.7K x 4.7 uF, page 10
