@@ -79,14 +79,14 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Rack Eight.vst3"
 
 1. Click **Options**, top left, then **Audio/MIDI Settings**.
 2. Choose your audio interface for both input and output. On Windows, choose the device type **Windows Audio (Low Latency Mode)** if it is offered.
-3. Inputs come in pairs, such as **Input 1 + 2**, and the first pair is already ticked. If your guitar is in a later one, tick that pair instead.
+3. Inputs are listed one by one, and the first two are already ticked. Tick the one your guitar is in and untick the other.
 4. Set the buffer to **128 samples**. If you hear crackling, try 256.
-5. Close the settings. On the front panel, set **INPUT** to the socket your guitar is in: **1** or **2**. In a later pair, such as 3 + 4, 1 means the first of them and 2 the second.
+5. Close the settings. With one input ticked, **INPUT** on the front panel makes no difference. With two ticked, **1** means the first of them and **2** the second.
 6. On the interface itself, turn on its instrument (Hi-Z) switch if it has one, and set its gain so that its clip light stays off when you strum hard.
 7. Click **MUTED**, so that it says **LIVE**.
 8. Strum hard and move **INPUT LEVEL** until the meter reaches about **-12**. This matters: how hard the guitar hits the circuit changes how it distorts.
 
-If the meter does not move when you play, try the other **INPUT** number first.
+If the meter does not move when you play, check which input is ticked, then try the other **INPUT** number.
 
 In a music program, INPUT 1 is the left side of a stereo track and 2 is the right. On a mono track it makes no difference.
 

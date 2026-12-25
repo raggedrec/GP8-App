@@ -344,6 +344,7 @@ TEST_CASE("the app starts muted, even if it was live when last closed") {
     panel.click("mute");
     CHECK(static_cast<bool>(app.getMuteInputValue().getValue()));
 }
+#endif
 
 namespace {
 
@@ -436,6 +437,45 @@ struct InterfaceType : juce::AudioIODeviceType {
 
 }  // namespace
 
+TEST_CASE("the audio settings list inputs one by one, and one alone works with INPUT at 1 or 2") {
+    Panel panel;
+    juce::AudioProcessorPlayer player;
+    player.setProcessor(&panel.rack);
+    juce::AudioDeviceManager devices;
+    Interface* interface = nullptr;
+    devices.addAudioDeviceType(std::make_unique<InterfaceType>(4, interface));  // the only type, so no real device opens
+    REQUIRE(devices.initialiseWithDefaultDevices(2, 2) == juce::String());
+    devices.addAudioCallback(&player);
+    REQUIRE(interface != nullptr);
+
+    // Asks for pairs, as JUCE's own settings window does.
+    juce::AudioDeviceSelectorComponent settings(devices, 0, 2, 0, 2, false, false, true, false);
+    settings.setSize(500, 550);
+    std::map<juce::String, juce::Button*> rows;
+    Panel::eachPart(settings, [&](juce::Component& c) {
+        if (auto* row = dynamic_cast<juce::ToggleButton*>(&c))
+            rows[row->getButtonText()] = row;
+    });
+    for (const char* name : {"Input 1", "Input 2", "Input 3", "Input 4", "Output 1 + 2"}) {
+        INFO(name);
+        REQUIRE(rows.count(name) == 1);
+    }
+    CHECK(rows.size() == 5);
+
+    rows["Input 1"]->setToggleState(false, juce::sendNotificationSync);
+    CHECK(interface->ins.toString(2) == "10");  // only the second
+    CHECK(interface->outs.toString(2) == "11");
+    for (const float speaker : interface->play(0))
+        CHECK(speaker < 1e-5f);
+    for (const float socket : {0.0f, 1.0f}) {
+        CAPTURE(socket);
+        panel.set("input_socket", socket);
+        for (const float speaker : interface->play(1))
+            CHECK(speaker > 0.05f);
+    }
+}
+
+#if JUCE_LINUX
 // The app as it is on first start, with an ordinary interface and nothing changed in its audio settings.
 TEST_CASE("the app hears a guitar in either socket of an audio interface") {
     for (const int sockets : {1, 2}) {
