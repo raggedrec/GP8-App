@@ -44,6 +44,20 @@ If the last column is empty, being wrong costs nothing you could hear or see.
 | The display gets what is dark at the moment, and the panel keeps the time | So the digits and the display blink together | |
 | The test of the app's inputs sets MASTER VOLUME to 70 | The app opens on A-1-1, which has it at 19 | |
 
+## Known, and left for later
+
+Found by the final review. All three are rare, and none loses a stored patch.
+
+| What | When it could happen |
+|---|---|
+| A saved song can hold half of one patch and half of another | A music program saves on a second thread in the few milliseconds while a patch loads |
+| One block of sound can use the pedal's old position | The pedal's value reaches the setting at the very moment the sound is worked out |
+| The panel shows a patch as it was before another program changed it, until the file changes again | The other program stores in the moment between reading the file and noting its time. Storing always reads the file again |
+
+## What was checked, and what was not
+
+All 294 tests pass, also with memory checking on. The finished VST3 was run in a small test program. Not run yet: Apple's `auval`, pluginval, Windows, Logic, Ableton Live, and the app by hand. The Linux check on GitHub now runs pluginval at strictness 7 instead of 5, so that it goes through all 128 patches.
+
 ## The computer load
 
 The effects did not change, so neither did their load. Changing patches four times a second takes 19% of a core on average and 32% in the slowest moment, on an Apple M1 at 48 kHz and 128 samples. All eight effects on take 29% and 36% there.
