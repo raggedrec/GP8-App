@@ -217,10 +217,30 @@ TEST_CASE("DIGITAL DELAY sounds the same at any sample rate") {
     };
     for (const double hz : {200.0, 1000.0, 5000.0}) {
         const double usual = level(48000.0, hz);
-        for (const double rate : {44100.0, 88200.0, 96000.0, 192000.0}) {
+        for (const double rate : {8000.0, 11025.0, 16000.0, 24000.0, 32000.0, 44100.0, 88200.0, 96000.0, 192000.0}) {
+            if (hz > rate / 4.0)
+                continue;
             CAPTURE(hz, rate);
             CHECK(level(rate, hz) == Approx(usual).margin(0.5));
         }
+    }
+}
+
+TEST_CASE("the echo comes after D.TIME at any sample rate") {
+    for (const double rate : {8000.0, 11025.0, 16000.0, 22050.0, 24000.0, 32000.0, 44100.0, 48000.0, 88200.0, 96000.0, 192000.0}) {
+        CAPTURE(rate);
+        Rig rig(only(DelayKnobs{true, 100, 300, 0}), rate);
+        const auto out = rig.play(0.35, [](double t) {  // one smooth bump of 5 ms
+            return t < 0.005 ? 0.1 * std::pow(std::sin(std::numbers::pi * t / 0.005), 2.0) * std::cos(2000.0 * std::numbers::pi * (t - 0.0025))
+                             : 0.0;
+        });
+        const auto loudest = [&](double from, double to) {
+            const auto first = out.begin() + std::lround(from * rate), last = out.begin() + std::lround(to * rate);
+            const auto top = std::max_element(first, last, [](double a, double b) { return std::abs(a) < std::abs(b); });
+            CHECK(std::abs(*top) > 0.05);
+            return 1000.0 * static_cast<double>(top - out.begin()) / rate;
+        };
+        CHECK(loudest(0.2, 0.35) - loudest(0.0, 0.1) == Approx(300.1).margin(0.1 + 500.0 / rate));
     }
 }
 

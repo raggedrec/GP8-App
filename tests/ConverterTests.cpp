@@ -239,3 +239,16 @@ TEST_CASE("the converters are silent without sound") {
     const auto wave = converters.play(0.2, 0, 0.0);
     CHECK(rms(wave) < 1e-6);
 }
+
+TEST_CASE("a chip faster than the rack still reads inside each sample") {
+    unit::ChipClock clock;
+    clock.prepare(48000.0, 50000.0);
+    double least = 1.0, most = 0.0;
+    for (int i = 0; i < 48000; ++i)
+        if (const auto when = clock.tick()) {
+            least = std::min(least, *when);
+            most = std::max(most, *when);
+        }
+    CHECK(least >= 0.0);
+    CHECK(most <= 1.0);
+}

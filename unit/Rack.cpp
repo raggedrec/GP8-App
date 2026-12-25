@@ -8,25 +8,30 @@ namespace unit {
 namespace {
 
 constexpr int kKnobInterval = 16;         // samples between knob updates
+constexpr int kMostDoublings = 4;         // from 8 kHz up it takes three
 constexpr float kMostInputVolts = 10.0f;  // far beyond any guitar
 
 }  // namespace
 
 Rack::Rack() : inputAmp(circuits::kInputAmp), send(circuits::kSend), returnAmp(circuits::kReturn) {}
 
-void Rack::Doubler::prepare(bool doubles, int channels, int maxBlock) {
-    factor = doubles ? 2 : 1;
+void Rack::Doubler::prepare(int doublings, int channels, int maxBlock) {
+    factor = 1 << doublings;
     filters = std::make_unique<juce::dsp::Oversampling<double>>(
-        static_cast<size_t>(channels), doubles ? 1 : 0, juce::dsp::Oversampling<double>::filterHalfBandPolyphaseIIR, true, true);
+        static_cast<size_t>(channels), static_cast<size_t>(doublings), juce::dsp::Oversampling<double>::filterHalfBandPolyphaseIIR, true, true);
     filters->initProcessing(static_cast<size_t>(maxBlock));
 }
 
 void Rack::prepare(double sampleRate, int maxBlock) {
     blockLimit = juce::jmax(1, maxBlock);
     buffer.setSize(2, blockLimit);
-    // The circuits need about the same rates inside, whatever the computer runs at.
-    toHalf.prepare(sampleRate <= 50000.0, 2, blockLimit);
-    toFull.prepare(sampleRate <= 100000.0, 1, blockLimit * toHalf.factor);
+    // The circuits need about the same rates inside, whatever the computer runs at. A headset with its microphone in use
+    // runs at 16 or 24 kHz.
+    int doublings = 0;
+    while (doublings < kMostDoublings && sampleRate * (1 << doublings) <= kChorusHz)
+        ++doublings;
+    toHalf.prepare(doublings, 2, blockLimit);
+    toFull.prepare(sampleRate * toHalf.factor <= 100000.0 ? 1 : 0, 1, blockLimit * toHalf.factor);
     latency = juce::roundToInt(toHalf.filters->getLatencyInSamples() +
                                toFull.filters->getLatencyInSamples() / toHalf.factor);
 

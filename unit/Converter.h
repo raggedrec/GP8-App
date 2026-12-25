@@ -13,7 +13,7 @@
 
 namespace unit {
 
-// A chip that reads the sound more slowly than the rack makes it, and not in step with it.
+// A chip that reads the sound more slowly than the rack makes it, and not in step with it. It reads once in a sample at most.
 class ChipClock {
 public:
     void prepare(double rackRate, double chipHz) noexcept;

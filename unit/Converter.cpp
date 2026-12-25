@@ -9,7 +9,7 @@
 namespace unit {
 
 void ChipClock::prepare(double rackRate, double chipHz) noexcept {
-    step = chipHz / rackRate;
+    step = std::min(1.0, chipHz / rackRate);
     reset();
 }
 

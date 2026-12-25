@@ -300,7 +300,9 @@ TEST_CASE("DIGITAL CHORUS sounds the same at any sample rate") {
     };
     for (const double hz : {200.0, 1000.0, 5000.0}) {
         const double usual = level(48000.0, hz);
-        for (const double rate : {44100.0, 88200.0, 96000.0, 192000.0}) {
+        for (const double rate : {8000.0, 11025.0, 16000.0, 24000.0, 32000.0, 44100.0, 88200.0, 96000.0, 192000.0}) {
+            if (hz > rate / 4.0)
+                continue;
             CAPTURE(hz, rate);
             CHECK(level(rate, hz) == Approx(usual).margin(0.5));
         }

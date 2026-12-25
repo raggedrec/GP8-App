@@ -2,7 +2,7 @@
 //
 // Sound comes in and goes out at the computer's own rate. The effects run faster inside, because a circuit that bends
 // the wave makes overtones that would otherwise fold back as false tones: the distorting ones at four times 48 kHz, and
-// the gentler ones at twice.
+// the gentler ones at twice. The digital chips need a rate above their own, too.
 #pragma once
 
 #include "unit/Chorus.h"
@@ -48,11 +48,11 @@ public:
     std::uint64_t unsolvedSamples() const noexcept;  // how often the calculation has had to give up
 
 private:
-    // Doubles the rate, or leaves it alone.
+    // Doubles the rate once or more, or leaves it alone.
     struct Doubler {
         std::unique_ptr<juce::dsp::Oversampling<double>> filters;
         int factor = 1;
-        void prepare(bool doubles, int channels, int maxBlock);
+        void prepare(int doublings, int channels, int maxBlock);
         juce::dsp::AudioBlock<double> up(juce::dsp::AudioBlock<double> in) { return filters->processSamplesUp(in); }
         void down(juce::dsp::AudioBlock<double> out) { filters->processSamplesDown(out); }
     };

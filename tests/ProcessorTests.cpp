@@ -146,8 +146,8 @@ TEST_CASE("refuses other speaker layouts") {
     const RackProcessor rack;
     CHECK(rack.checkBusesLayoutSupported(layout(1, 1)));
     CHECK(rack.checkBusesLayoutSupported(layout(1, 2)));
+    CHECK(rack.checkBusesLayoutSupported(layout(2, 1)));
     CHECK(rack.checkBusesLayoutSupported(layout(2, 2)));
-    CHECK_FALSE(rack.checkBusesLayoutSupported(layout(2, 1)));
     CHECK_FALSE(rack.checkBusesLayoutSupported(layout(6, 6)));
     CHECK_FALSE(rack.checkBusesLayoutSupported(layout(1, 6)));
 }
@@ -462,11 +462,11 @@ TEST_CASE("MASTER VOLUME 70 is unity, and turning it does not click") {
     CHECK(largestStep(during) <= 1.5 * largestStep(std::vector<double>(before.end() - 4800, before.end())));
 }
 
-TEST_CASE("the chorus is stereo on a stereo track, and a mono track gets half of each side") {
-    for (const float socket : {0.0f, 1.0f}) {
-        CAPTURE(socket);
-        const auto play = [socket](int outputs) {
-            Host host(1, outputs);
+TEST_CASE("the chorus is stereo on a stereo track, and one speaker gets half of each side") {
+    for (const auto& [inputs, socket] : {std::pair{1, 0.0f}, std::pair{1, 1.0f}, std::pair{2, 0.0f}}) {
+        CAPTURE(inputs, socket);
+        const auto play = [inputs = inputs, socket = socket](int outputs) {
+            Host host(inputs, outputs);
             set(host.rack, "od_on", 0);
             set(host.rack, "dc_on", 1);
             set(host.rack, "dc_feedback", 50);
@@ -510,6 +510,26 @@ TEST_CASE("POWER off and on brings back no old echo") {
     host.play(0.1, silence);
     set(host.rack, "power", 1);
     CHECK(toDb(rms(host.play(1.5, silence)[0])) < -90.0);
+}
+
+TEST_CASE("a music program that asks to start afresh hears no old echo") {
+    const auto silence = [](int) { return 0.0; };
+    Host host;
+    set(host.rack, "od_on", 0);
+    for (const auto& [id, value] : {std::pair{"dd_on", 1.0f}, std::pair{"dd_level", 100.0f}, std::pair{"dd_time", 1000.0f},
+                                    std::pair{"dd_feedback", 100.0f}, std::pair{"dc_on", 1.0f}, std::pair{"dc_feedback", 100.0f}})
+        set(host.rack, id, value);
+    host.play(1.5, sine(440, 0.1));
+    REQUIRE(toDb(rms(host.play(0.5, silence)[0])) > -40.0);
+    host.rack.reset();
+    CHECK(toDb(rms(host.play(1.5, silence)[0])) < -90.0);
+    CHECK(toDb(rms(host.play(0.5, sine(440, 0.1))[0])) > -30.0);  // and it plays on
+
+    // With the POWER off the guitar is held back a moment, and that is old sound too.
+    set(host.rack, "power", 0);
+    host.play(0.5, noise);
+    host.rack.reset();
+    CHECK(rms(host.play(0.1, silence)[0]) == 0.0);
 }
 
 // Music programs ask, so that they do not cut a song off in the middle of an echo.

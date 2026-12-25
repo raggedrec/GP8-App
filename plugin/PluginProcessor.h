@@ -5,6 +5,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <vector>
@@ -20,6 +21,7 @@ public:
 
     void prepareToPlay(double sampleRate, int maxBlock) override;
     void releaseResources() override {}
+    void reset() override { startAfresh.store(true, std::memory_order_relaxed); }  // from any thread
     void processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer&) override;
     void processBlockBypassed(juce::AudioBuffer<float>& audio, juce::MidiBuffer&) override;
     using juce::AudioProcessor::processBlock;
@@ -48,6 +50,7 @@ private:
         std::vector<float> held;
         size_t at = 0;
         void prepare(int samples) { held.assign(static_cast<size_t>(samples), 0.0f); at = 0; }
+        void clear() noexcept { std::fill(held.begin(), held.end(), 0.0f); }
         float next(float in) noexcept;
     };
 
@@ -64,6 +67,7 @@ private:
 
     unit::Rack rack;
     bool rackAwake = false;
+    std::atomic<bool> startAfresh{false};  // the music program wants no sound left from before
     Delay delay[2];
     std::vector<float> dry[2], wet[2];
     bool jump = true;  // the first block after prepareToPlay starts at the settings, without fading to them

@@ -85,7 +85,7 @@ const juce::String RackProcessor::getName() const { return branding::kProductNam
 bool RackProcessor::isBusesLayoutSupported(const BusesLayout& layout) const {
     const auto in = layout.getMainInputChannelSet(), out = layout.getMainOutputChannelSet();
     const auto mono = juce::AudioChannelSet::mono(), stereo = juce::AudioChannelSet::stereo();
-    return (in == mono && (out == mono || out == stereo)) || (in == stereo && out == stereo);
+    return (in == mono || in == stereo) && (out == mono || out == stereo);
 }
 
 unit::Knobs RackProcessor::knobs() const noexcept {
@@ -163,6 +163,11 @@ void RackProcessor::play(juce::AudioBuffer<float>& audio, bool bypassed) noexcep
         audio.clear();
         return;
     }
+    if (startAfresh.exchange(false, std::memory_order_relaxed)) {
+        rackAwake = false;
+        for (auto& d : delay)
+            d.clear();
+    }
     const auto turnTo = [this](juce::SmoothedValue<float>& knob, float value) {
         jump ? knob.setCurrentAndTargetValue(value) : knob.setTargetValue(value);
     };
@@ -211,7 +216,7 @@ void RackProcessor::processChunk(juce::AudioBuffer<float>& audio, int start, int
     rackAwake = audible;
 
     // With only one jack used, the rack joins both sides in it, half of each.
-    const bool mono = audio.getNumChannels() < 2;
+    const bool mono = getTotalNumOutputChannels() < 2;
     for (size_t i = 0; i < samples; ++i) {
         const float on = powerFade.getNextValue();
         const float half = 0.5f * (wet[0][i] + wet[1][i]);

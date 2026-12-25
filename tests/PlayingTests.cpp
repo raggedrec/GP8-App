@@ -76,6 +76,22 @@ TEST_CASE("sounds the same at any sample rate") {
     }
 }
 
+// A headset with its microphone in use runs at 16,000 or 24,000 Hz, slower than the digital chips in the rack.
+TEST_CASE("silent when nothing is played, at any sample rate") {
+    unit::Knobs all;
+    all.filter.on = all.compressor.on = all.overdrive.on = all.distortion.on = all.phaser.on = all.equalizer.on = true;
+    all.delay = {true, 100, 300, 50};
+    all.chorus = {true, 38, 58, 100, 35, 50};
+    for (const double rate : {8000.0, 11025.0, 16000.0, 22050.0, 24000.0, 32000.0, 44100.0, 48000.0, 96000.0, 192000.0}) {
+        CAPTURE(rate);
+        Rig rig(all, rate);
+        const auto out = rig.play(3.0, [](double) { return 0.0; });
+        CHECK(toDb(rms(out)) < -90.0);
+        CHECK(toDb(rms(rig.right)) < -90.0);
+        CHECK(rig.rack.unsolvedSamples() == 0);
+    }
+}
+
 TEST_CASE("sounds the same at any buffer size") {
     unit::Knobs before, after;
     before.filter = {true, 60, 40, 50, true};
