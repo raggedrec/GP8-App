@@ -11,6 +11,8 @@
 #include <atomic>
 #include <vector>
 
+juce::String readable(const std::string& text);  // the rack's letters differ from a computer's in three places
+
 class RackProcessor : public juce::AudioProcessor, private juce::Timer {
 public:
     RackProcessor();

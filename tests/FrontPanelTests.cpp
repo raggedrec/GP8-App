@@ -611,6 +611,31 @@ TEST_CASE("moving a pedal assigns it") {
     CHECK(r.rack.midi() == RackProcessor::Midi{1, true, 0, 64});
 }
 
+TEST_CASE("in Value, what the dial changes flashes") {
+    Rig r;
+    const auto flashing = [&r] {
+        const auto view = r.panel.view();
+        return view.lines[1].substr(static_cast<size_t>(view.flashFrom), static_cast<size_t>(view.flashLength));
+    };
+    r.panel.open(control("cs_attack"));
+    CHECK(flashing().empty());
+    r.press(Key::value);
+    CHECK(flashing() == "100");
+    r.panel.open(control("dd_time"));
+    r.press(Key::value);
+    CHECK(flashing() == " 251ms");
+    r.press(Key::value);
+    r.turn(500);
+    r.turn(-1);
+    r.press(Key::value);
+    CHECK(flashing() == "OFF             ");
+    r.panel.openEffects();
+    r.press(Key::value);
+    CHECK(flashing().empty());  // 1 to 8 change it, not the dial
+    r.press({Key::value, Key::escape, Key::midi, Key::value});
+    CHECK(flashing() == "  1");
+}
+
 TEST_CASE("any keys in any order do no harm") {
     Rig r;
     std::mt19937 random(8);

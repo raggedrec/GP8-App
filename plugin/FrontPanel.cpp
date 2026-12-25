@@ -52,6 +52,12 @@ int slotAfter(FrontPanel::Key key, int slot, bool bankWaited) {
     return bankWaited ? (slot & ~0x38) | numberOn(key) << 3 : (slot & ~0x07) | numberOn(key);
 }
 
+// What comes after "=", or the whole line.
+void flashValue(FrontPanel::View& view) {
+    view.flashFrom = static_cast<int>(view.lines[1].find('=') + 1);
+    view.flashLength = static_cast<int>(kWidth) - view.flashFrom;
+}
+
 const Control& controlOn(int page) { return kControls[static_cast<size_t>(page - 1)]; }
 
 }  // namespace
@@ -328,11 +334,9 @@ FrontPanel::View FrontPanel::view() const {
             view.lines = {"EXPRESSION PEDAL", valueLine("CONTROLLER", std::to_string(midi.expression))};
         else
             view.lines = {padded("MUTE PEDAL"), valueLine("CONTROLLER", std::to_string(midi.mute))};
+        if (inValue)
+            flashValue(view);
         return view;
-    }
-    if (inValue && page == kNamePage) {
-        view.flashFrom = cursor;
-        view.flashLength = 1;
     }
     const auto patch = rack.current();
     if (mode == Mode::play)
@@ -346,5 +350,11 @@ FrontPanel::View FrontPanel::view() const {
     else
         view.lines = {padded(titleOf(controlOn(page))),
                       controlLine(controlOn(page), patch.values[static_cast<size_t>(page - 1)])};
+    if (inValue && page == kNamePage) {
+        view.flashFrom = cursor;
+        view.flashLength = 1;
+    } else if (inValue && page > 0) {
+        flashValue(view);
+    }
     return view;
 }

@@ -74,6 +74,10 @@ float atPedal(const Control& control, int position) {
 
 }  // namespace
 
+juce::String readable(const std::string& text) {
+    return juce::String(text).replaceCharacters("\x5c\x7e\x7f", juce::String(L"\u00a5\u2192\u2190"));
+}
+
 RackProcessor::RackProcessor()
     : AudioProcessor(BusesProperties()
                          .withInput("Guitar", juce::AudioChannelSet::stereo())
@@ -367,9 +371,7 @@ void RackProcessor::setCurrentProgram(int index) {
 const juce::String RackProcessor::getProgramName(int index) {
     if (!juce::isPositiveAndBelow(index, kPatches))
         return {};
-    // The rack's letters differ from a computer's in three places.
-    const auto name = juce::String(bank.read(index).name).replaceCharacters("\x5c\x7e\x7f", juce::String(L"\u00a5\u2192\u2190"));
-    return (juce::String(slotName(index)) + " " + name).trimEnd();
+    return (juce::String(slotName(index)) + " " + readable(bank.read(index).name)).trimEnd();
 }
 
 void RackProcessor::getStateInformation(juce::MemoryBlock& out) {
