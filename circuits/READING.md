@@ -115,14 +115,48 @@ pins, which are in `unit/Controls.cpp`. If you change one, change it there and i
 | SEND | C8 | 10 µF | 15 | 10 µF | 10 µF |
 | SEND | R6 | 1K | 15 | 1K | 1K |
 | SEND | R5 | 220 ohm | 15 | 220 ohm | 220 ohm |
+| Filter off, `C1` | C66 | 1 µF | 12 | 1 µF | 1 µF |
+| Filter off, `R1` | R116 | 1M | 12 | 1M | 1M |
+| Filter off, `R2` | R123 | 1M | 12 | 1M | 1M |
+| Filter off, `C2` | C65 | 1 µF | 12 | 1 µF | 1 µF |
+| Filter off, `R3` | R121 | 470K | 12 | 470K | 470K |
+| Compressor off, `C1` | C139 | 1 µF | 12 | 1 µF | 1 µF |
+| Compressor off, `R1` | R283 | 1M | 12 | 1M | 1M |
+| Compressor off, `R2` | R279 | 1M | 12 | 1M | 1M |
+| Compressor off, `C2` | C140 | 1 µF | 12 | 1 µF | 1 µF |
+| Compressor off, `R3` | R284 | 470K | 12 | 470K | 470K |
+| Overdrive off, `C1` | C154 | 1 µF | 12 | 1 µF | 1 µF |
+| Overdrive off, `R1` | R321 | 1M | 12 | 1M | 1M |
+| Overdrive off, `R2` | R156 | 1M | 12 | 1M | 1M |
+| Overdrive off, `C2` | C89 | 1 µF | 12 | 1 µF | 1 µF |
+| Overdrive off, `R3` | R157 | 1M | 12 | 1M | 1M |
+| Distortion off, `C1` | C158 | 1 µF | 12 | 1 µF | 1 µF |
+| Distortion off, `R1` | R181 | 1M | 12 | 1M | 1M |
+| Distortion off, `R2` | R194 | 1M | 12 | 1M | 1M |
+| Distortion off, `C2` | C102 | 1 µF | 12 | 1 µF | 1 µF |
+| Distortion off, `R3` | R195 | 470K | 12 | 470K | 470K |
+| Phaser off, `C1` | C110 | 1 µF | 15 | 1 µF | 1 µF |
+| Phaser off, `R1` | R215 | 1M | 15 | 1M | 1M |
+| Phaser off, `R2` | R330 | 1M | 15 | 1M | 1M |
+| Phaser off, `C2` | C165 | 1 µF | 15 | 1 µF | 1 µF |
+| Phaser off, `R3` | R331 | 470K | 15 | 470K | 470K |
+| Equalizer off, `C1` | C219 | 1 µF | 15 | 1 µF | 1 µF |
+| Equalizer off, `R1` | R472 | 1M | 15 | 1M | 1M |
+| Equalizer off, `R2` | R502 | 1M | 15 | 1M | 1M |
+| Equalizer off, `C2` | C230 | 1 µF | 15 | 1 µF | 1 µF |
+| Equalizer off, `R3` | R501 | 470K | 15 | 470K | 470K |
 
 C149, R307, R299, R305, R306, C145, C88, R154 and R155 are shared by both overdrive circuits and appear in both files.
+
+`bypass.cir` is the wiring the sound still passes through while an effect is off. It is the same six times over, except that the
+overdrive's last resistor is 1M, so the overdrive has `bypass_overdrive.cir`. The last parts of each are also at the end
+of the effect's own circuit.
 
 ## Entries that are not parts read from the schematic
 
 | Entry | What it stands for | Source |
 |---|---|---|
-| `RQ26`, `RQ19`, `RQ33`, `RQ34` | JFET switches Q26, Q19, Q33 and Q34 while they are on, 60 ohm | Typical on-resistance of a 2SK184GR (1 / 15 mS). Not critical: each sits in series with at least 10K |
+| `RQ26`, `RQ19`, `RQ33`, `RQ34`, `RQ` in the bypass | JFET switches Q26, Q19, Q33 and Q34, and Q11, Q24, Q32, Q35, Q38 and Q61, while they are on, 60 ohm | Typical on-resistance of a 2SK184GR (1 / 15 mS). Not critical: each sits in series with at least 10K |
 | `RPC2`, `RPC3` | The light-controlled resistors in opto-isolators PC2 and PC3 (P1501) | Set by DRIVE. See `unit/UnitSettings.h` |
 | `CD36`, `CD37` | Capacitance of zeners D36 and D37, 150 pF | Estimate. NEC does not publish it |
 | `X4b` | Op-amp IC4b, µPC4570HA | Gain 100,000. Its output stops at 13.5 V either way: typical in NEC's data sheet, from ±15 V supplies. For ngspice also its 15 MHz and 7 V per microsecond |
