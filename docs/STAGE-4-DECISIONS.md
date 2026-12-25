@@ -56,7 +56,7 @@ Found by the final review. All three are rare, and none loses a stored patch.
 
 ## What was checked, and what was not
 
-All 294 tests pass, also with memory checking on. The finished VST3 was run in a small test program. Not run yet: Apple's `auval`, pluginval, Windows, Logic, Ableton Live, and the app by hand. The Linux check on GitHub now runs pluginval at strictness 7 instead of 5, so that it goes through all 128 patches.
+All 294 tests pass, also with memory checking on. The finished VST3 was run in a small test program. Apple's `auval` passes on the AU. It warns that a plugin that takes MIDI should be of another kind, which is the choice about Logic above. Not run yet: pluginval, Windows, Logic, Ableton Live, and the app by hand. The Linux check on GitHub now runs pluginval at strictness 7 instead of 5, so that it goes through all 128 patches.
 
 ## The computer load
 
