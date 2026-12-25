@@ -4,8 +4,9 @@ Every part that comes from Roland's schematic, read twice, separately, from the
 [GP-8 Service Notes](https://www.synfo.nl/servicemanuals/Roland/GP-8_SERVICE_NOTES.pdf) (April 1987).
 Where the two readings differ, the scan decides and the difference is noted here. So far none differ.
 
-The circuit files in this folder are the only place these values are used. If you change one, change it there,
-then run `tools/make_reference.py --check`.
+The circuit files in this folder are the only place these values are used, except for the resistors around the control
+pins, which are in `unit/Controls.cpp`. If you change one, change it there and in `tools/make_reference.py`, then run
+`tools/make_reference.py --check`.
 
 | Circuit | Part | Value | Page | First reading | Second reading |
 |---|---|---|---|---|---|
@@ -103,6 +104,14 @@ then run `tools/make_reference.py --check`.
 | Overdrive tone | R156 | 1M | 12 | 1M | 1M |
 | Overdrive tone | C89 | 1 µF | 12 | 1 µF | 1 µF |
 | Overdrive tone | R157 | 1M | 12 | 1M | 1M |
+| Overdrive tone | R165 | 82K | 12 | 82K | 82K |
+| Overdrive tone | R167 | 1.5K | 12 | 1.5K | 1.5K |
+| Overdrive tone | R168 | 1.5K | 12 | 1.5K | 1.5K |
+| Overdrive tone | R169 | 4.7K | 12 | 4.7K | 4.7K |
+| Overdrive tone | R170 | 2.2K | 12 | 2.2K | 2.2K |
+| Overdrive tone | R171 | 150K | 12 | 150K | 150K |
+| Overdrive tone | R172 | 100K | 12 | 100K | 100K |
+| Overdrive tone | R173 | 470K | 12 | 470K | 470K |
 | SEND | C8 | 10 µF | 15 | 10 µF | 10 µF |
 | SEND | R6 | 1K | 15 | 1K | 1K |
 | SEND | R5 | 220 ohm | 15 | 220 ohm | 220 ohm |
@@ -117,7 +126,7 @@ C149, R307, R299, R305, R306, C145, C88, R154 and R155 are shared by both overdr
 | `RPC2`, `RPC3` | The light-controlled resistors in opto-isolators PC2 and PC3 (P1501) | Set by DRIVE. See `unit/UnitSettings.h` |
 | `CD36`, `CD37` | Capacitance of zeners D36 and D37, 150 pF | Estimate. NEC does not publish it |
 | `E4b` | Op-amp IC4b | Treated as ideal, gain 100,000 |
-| `X1`, `X2` | The two halves of IC52, M5241L | Mitsubishi datasheet |
+| `X1`, `X2` | The two halves of IC52, M5241L. Their gains come from TONE and the resistors R165 to R173, see `unit/Controls.cpp` | Mitsubishi datasheet, which also shows the two 30K resistors inside the chip that stage 1 missed |
 | `VP`, `VM` | The +15 V and -15 V supplies | Service notes, pages 12 and 15 |
 | `K184` model | 2SK184GR | Middle of Toshiba's published range |
 | `A1335` model | 2SA1335GR | Middle of the GR gain grade |

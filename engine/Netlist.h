@@ -34,6 +34,7 @@ struct Element {
     std::string name;
     std::vector<int> nodes;
     Value value;
+    Value most;      // X: the strongest input current it passes
     int model = -1;
 };
 

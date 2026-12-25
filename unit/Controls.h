@@ -6,7 +6,11 @@ namespace unit {
 double toneVolts(double tone0to100);   // 0 is 0 V, 100 is 5 V
 double driveVolts(double drive0to100);  // 0 is 5 V, 100 is 0 V. More DRIVE means less voltage
 
-double trebleControlVolts(double toneVolts);           // the value for treble_vc
+// What the two halves of the overdrive's tone chip pass, 0 to 1: the treble, and everything together.
+struct OverdriveTone {
+    double treble, sum;
+};
+OverdriveTone overdriveTone(double toneVolts);
 double driveOhms(double driveVolts, double trimAmps);  // the value for drive_ohms
 
 // Each control voltage passes a resistor and a capacitor on its way to the circuit. That is the rack's own knob

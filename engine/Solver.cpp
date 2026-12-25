@@ -94,9 +94,12 @@ int Solver::param(std::string_view name) const {
 
 void Solver::setParam(int index, double value) noexcept {
     net.params[static_cast<size_t>(index)].value = value;
-    for (auto& c : chips)
-        if (c.param == index)
-            c.gain = ToneChip::gain(value);
+    for (auto& c : chips) {
+        if (c.gainParam == index)
+            c.gain = value;
+        if (c.mostParam == index)
+            c.most = value;
+    }
     for (auto& c : capacitors)
         if (c.param == index)
             c.farads = value;
@@ -160,7 +163,7 @@ Solver::Reduced Solver::reduce(bool capacitorsOpen) const {
         if (e.kind == 'R' && e.value.param < 0)
             conduct(e.nodes[0], e.nodes[1], 1.0 / e.value.number);
         if (e.kind == 'X')
-            conduct(e.nodes[0], 0, 1.0 / ToneChip::kInputOhms);
+            conduct(e.nodes[0], 0, 1.0 / GainChip::kInputOhms);
         if (e.kind == 'E') {
             if (const int out = number[static_cast<size_t>(e.nodes[0])]; out >= 0)
                 m[static_cast<size_t>(out) * stride + current] += 1.0;
@@ -373,17 +376,20 @@ void Solver::placeParts() {
     diodes.clear();
     chips.clear();
     variables.clear();
+    const auto valueOf = [this](const Value& v) {
+        return v.param >= 0 ? net.params[static_cast<size_t>(v.param)].value : v.number;
+    };
     size_t capacitor = 0;
     for (const auto& e : net.elements) {
         const auto& n = e.nodes;
         const int param = e.value.param;
-        const double value = param >= 0 ? net.params[static_cast<size_t>(param)].value : e.value.number;
+        const double value = valueOf(e.value);
         const auto* model = e.model >= 0 ? &net.models[static_cast<size_t>(e.model)] : nullptr;
         switch (e.kind) {
             case 'J': jfets.push_back({place({n[0], n[1], n[2]}), Jfet(*model), 0.0, 0.0}); break;
             case 'Q': pnps.push_back({place({n[0], n[1], n[2]}), Pnp(*model), 0.0, 0.0}); break;
             case 'D': diodes.push_back({place({n[0], n[1]}), Diode(*model), 0.0}); break;
-            case 'X': chips.push_back({place({n[0], n[1]}), param, ToneChip::gain(value), 0}); break;
+            case 'X': chips.push_back({place({n[0], n[1]}), param, e.most.param, value, valueOf(e.most), 0}); break;
             case 'R':
                 if (param >= 0)
                     variables.push_back({place({n[0], n[1]}), param, false, 1.0 / value, 0});
@@ -542,12 +548,12 @@ bool Solver::addDevices() noexcept {
     }
     for (auto& x : chips) {
         const double in = v[x.at.volts[0]];
-        x.overload = ToneChip::overload(in);
+        x.overload = GainChip::overload(in, x.most);
         if (x.overload != 0) {
-            f[x.at.row[1]] -= x.gain * x.overload * ToneChip::kMostAmps;
+            f[x.at.row[1]] -= x.gain * x.overload * x.most;
         } else {
-            f[x.at.row[1]] -= x.gain * in / ToneChip::kInputOhms;
-            m[x.at.matrix[1][0]] -= x.gain / ToneChip::kInputOhms;
+            f[x.at.row[1]] -= x.gain * in / GainChip::kInputOhms;
+            m[x.at.matrix[1][0]] -= x.gain / GainChip::kInputOhms;
         }
     }
     return exact;
@@ -569,7 +575,7 @@ void Solver::forgetPasses() noexcept {
 
 bool Solver::chipsStayed() const noexcept {
     return std::all_of(chips.begin(), chips.end(), [this](const ChipPart& x) {
-        return ToneChip::overload(state[static_cast<size_t>(x.at.volts[0])]) == x.overload;
+        return GainChip::overload(state[static_cast<size_t>(x.at.volts[0])], x.most) == x.overload;
     });
 }
 
@@ -707,7 +713,7 @@ bool Solver::tryPasses(Mode mode, int mostPasses, double leak) noexcept {
         }
         if (largest < kCloseEnough && exact)
             return true;
-        // Without curved parts, one pass is exact unless a tone chip went into or out of overload.
+        // Without curved parts, one pass is exact unless a gain chip went into or out of overload.
         if (onlyChips && chipsStayed())
             return true;
     }

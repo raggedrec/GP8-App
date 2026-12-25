@@ -2,8 +2,8 @@
 .model A1335 PNP(IS=1e-14 BF=300 BR=1)
 .model RD47F D(IS=1e-14 N=1)
 .model RD47R D(IS=9.15n N=14.3)
-.subckt vca in out PARAMS: vc=0
+.subckt amp in out PARAMS: gain=1 most=315u
 Vs in s 0
 Rs s 0 50
-Bo 0 out I={1/(1+exp(-vc/0.02585))}*max(-315u,min(315u,i(Vs)))
+Bo 0 out I={gain}*max(-{most},min({most},i(Vs)))
 .ends

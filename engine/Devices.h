@@ -125,16 +125,13 @@ struct Pnp {
         : forwardGain(m.values.at("bf")), reverseGain(m.values.at("br")), junction{m.values.at("is"), kThermalVolts} {}
 };
 
-// One half of an M5241L. Mitsubishi's datasheet gives the gain curve and the overload point.
-struct ToneChip {
+// A gain-control chip: a current goes into an input that stays near ground, and a multiple of it comes out.
+struct GainChip {
     static constexpr double kInputOhms = 50.0;
-    static constexpr double kMostAmps = 315e-6;
-
-    static double gain(double controlVolts) noexcept { return 1.0 / (1.0 + std::exp(-controlVolts / kThermalVolts)); }
 
     // -1 or 1 when the input is too strong to pass, 0 otherwise.
-    static int overload(double inputVolts) noexcept {
-        constexpr double most = kMostAmps * kInputOhms;
+    static int overload(double inputVolts, double mostAmps) noexcept {
+        const double most = mostAmps * kInputOhms;
         return inputVolts >= most ? 1 : inputVolts <= -most ? -1 : 0;
     }
 };

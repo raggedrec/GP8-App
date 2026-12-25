@@ -59,7 +59,7 @@ TEST_CASE("connects parts, settings and models") {
     CHECK(opto.nodes == std::vector<int>{off.node("o3"), off.node("g30")});
     REQUIRE(opto.value.param >= 0);
     CHECK(off.params[static_cast<size_t>(opto.value.param)].name == "drive_ohms");
-    CHECK(off.params[static_cast<size_t>(opto.value.param)].value == Approx(1.265e6));
+    CHECK(off.params[static_cast<size_t>(opto.value.param)].value == Approx(499e3));
 
     const auto& zener = part(off, "D36r");
     REQUIRE(zener.model >= 0);
@@ -69,7 +69,8 @@ TEST_CASE("connects parts, settings and models") {
     const auto tone = engine::parseNetlist(circuits::kOverdriveTone, circuits::kModels);
     CHECK(count(tone, 'X') == 2);
     CHECK(part(tone, "X1").value.param == 0);
-    CHECK(part(tone, "X2").value.number == Approx(0.0534));
+    CHECK(part(tone, "X2").value.param == 1);
+    CHECK(part(tone, "X2").most.number == Approx(315e-6));
 
     CHECK(off.nodes[0] == "0");
     CHECK_THROWS_AS(off.node("nowhere"), std::out_of_range);
@@ -83,4 +84,6 @@ TEST_CASE("says which line is wrong") {
     CHECK(errorLine("R1 in out {nothing}\n") == 1);
     CHECK(errorLine("V1 a b 5\n") == 1);  // supplies always go to ground
     CHECK(errorLine("R1 in out 0\n") == 1);
+    CHECK(errorLine("X1 in out amp gain=1\n") == 1);
+    CHECK(errorLine("X1 in out vca gain=1 most=1u\n") == 1);
 }

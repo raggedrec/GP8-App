@@ -43,7 +43,8 @@ target_link_libraries(engine PRIVATE rack_warnings)
 set_target_properties(engine PROPERTIES POSITION_INDEPENDENT_CODE ON)  # it goes inside the plugin
 
 # JUCE's modules have to be compiled into each program that uses them, so "unit" is a list of sources, not a library.
-set(UNIT_SOURCES ${CMAKE_SOURCE_DIR}/unit/Controls.cpp ${CMAKE_SOURCE_DIR}/unit/OverdriveUnit.cpp)
+set(UNIT_SOURCES ${CMAKE_SOURCE_DIR}/unit/Controls.cpp ${CMAKE_SOURCE_DIR}/unit/OverdriveUnit.cpp
+    ${CMAKE_SOURCE_DIR}/unit/ToneChip.cpp)
 get_target_property(OUR_WARNINGS rack_warnings INTERFACE_COMPILE_OPTIONS)
 set_source_files_properties(${UNIT_SOURCES} PROPERTIES COMPILE_OPTIONS "${OUR_WARNINGS}")
 add_library(unit INTERFACE)

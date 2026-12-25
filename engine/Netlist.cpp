@@ -154,11 +154,12 @@ private:
                 e.model = model(line, w[3]);
                 break;
             case 'X':
-                need(6);
+                need(8);
                 addNodes(2);
-                if (lower(w[3]) != "vca" || lower(w[4]) != "vc")
-                    throw NetlistError(line, "expected: " + w[0] + " in out vca vc=VALUE");
+                if (lower(w[3]) != "amp" || lower(w[4]) != "gain" || lower(w[6]) != "most")
+                    throw NetlistError(line, "expected: " + w[0] + " in out amp gain=VALUE most=AMPS");
                 e.value = value(w[5]);
+                e.most = value(w[7]);
                 break;
             default: throw NetlistError(line, "unknown part " + w[0]);
         }

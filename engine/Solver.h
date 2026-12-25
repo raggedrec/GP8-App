@@ -2,7 +2,7 @@
 //
 // Each capacitor becomes a resistor plus a remembered current (the trapezoidal rule). Nodes that touch only fixed
 // resistors, capacitors and op-amps are worked out ahead of time in prepare(), so each sample only solves for the
-// "kept" nodes: those that touch a transistor, a diode, a tone chip or a part whose value can change.
+// "kept" nodes: those that touch a transistor, a diode, a gain chip or a part whose value can change.
 //
 // Most nodes are not connected to each other, so most of every matrix is zero. prepare() lists the entries that are
 // not, and the steps that solving them takes. process() just follows the lists.
@@ -67,7 +67,7 @@ private:
     struct JfetPart { Place<3> at; Jfet device; double lastSource, lastDrain; };        // drain, gate, source
     struct PnpPart { Place<3> at; Pnp device; double lastEmitter, lastCollector; };     // collector, base, emitter
     struct DiodePart { Place<2> at; Diode device; double last; };                       // anode, cathode
-    struct ChipPart { Place<2> at; int param; double gain; int overload; };  // in, out
+    struct ChipPart { Place<2> at; int gainParam, mostParam; double gain, most; int overload; };  // in, out
     struct VariablePart { Place<2> at; int param; bool isCapacitor; double conductance; size_t capacitor; };
 
     // The steps of elimination for one kept node, with every entry that is always zero left out.

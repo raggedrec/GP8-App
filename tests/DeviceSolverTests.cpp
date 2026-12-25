@@ -64,33 +64,34 @@ TEST_CASE("finds its resting state at every DRIVE setting") {
 
 TEST_CASE("quiet gain, Turbo ON") {
     auto s = load(circuits::kOverdriveTurboOn);
-    CHECK(gainDb(s, kRate, 100, 1e-4) == Approx(21.54).margin(0.2));
-    CHECK(gainDb(s, kRate, 1000, 1e-4) == Approx(43.36).margin(0.2));
-    CHECK(gainDb(s, kRate, 5000, 1e-4) == Approx(30.35).margin(0.2));
+    CHECK(gainDb(s, kRate, 100, 1e-4) == Approx(19.49).margin(0.2));
+    CHECK(gainDb(s, kRate, 1000, 1e-4) == Approx(41.48).margin(0.2));
+    CHECK(gainDb(s, kRate, 5000, 1e-4) == Approx(28.79).margin(0.2));
 }
 
 TEST_CASE("quiet gain, Turbo OFF") {
     auto s = load(circuits::kOverdriveTurboOff);
-    CHECK(gainDb(s, kRate, 100, 1e-4) == Approx(26.61).margin(0.2));
-    CHECK(gainDb(s, kRate, 1000, 1e-4) == Approx(38.39).margin(0.2));
-    CHECK(gainDb(s, kRate, 5000, 1e-4) == Approx(25.23).margin(0.2));
+    CHECK(gainDb(s, kRate, 100, 1e-4) == Approx(24.22).margin(0.2));
+    CHECK(gainDb(s, kRate, 1000, 1e-4) == Approx(36.45).margin(0.2));
+    CHECK(gainDb(s, kRate, 5000, 1e-4) == Approx(23.98).margin(0.2));
 }
 
 TEST_CASE("tone chip, middle and full") {
     auto s = load(circuits::kOverdriveTone);
-    CHECK(gainDb(s, kRate, 100, 1e-3) == Approx(-0.69).margin(0.1));
-    CHECK(gainDb(s, kRate, 1000, 1e-3) == Approx(-3.22).margin(0.1));
-    CHECK(gainDb(s, kRate, 5000, 1e-3) == Approx(-9.01).margin(0.1));
+    CHECK(gainDb(s, kRate, 100, 1e-3) == Approx(-0.12).margin(0.1));
+    CHECK(gainDb(s, kRate, 1000, 1e-3) == Approx(-1.35).margin(0.1));
+    CHECK(gainDb(s, kRate, 5000, 1e-3) == Approx(-2.84).margin(0.1));
 
-    s.setParam(s.param("treble_vc"), 0.0207);
-    CHECK(gainDb(s, kRate, 100, 1e-3) == Approx(-0.52).margin(0.1));
-    CHECK(gainDb(s, kRate, 1000, 1e-3) == Approx(3.19).margin(0.1));
-    CHECK(gainDb(s, kRate, 5000, 1e-3) == Approx(5.15).margin(0.1));
+    s.setParam(s.param("treble"), 0.782);
+    s.setParam(s.param("sum"), 0.940);
+    CHECK(gainDb(s, kRate, 100, 1e-3) == Approx(0.03).margin(0.1));
+    CHECK(gainDb(s, kRate, 1000, 1e-3) == Approx(4.58).margin(0.1));
+    CHECK(gainDb(s, kRate, 5000, 1e-3) == Approx(6.73).margin(0.1));
 }
 
-// Worked out by hand: half the input current comes out at 0 V control, and it cannot pass 315 uA.
+// Worked out by hand: half the input current comes out, and no more than 315 uA gets in.
 TEST_CASE("tone chip overloads") {
-    auto s = load("R1 in a 1k\nX1 a out vca vc=0\nR2 out 0 1k\n");
+    auto s = load("R1 in a 1k\nX1 a out amp gain=0.5 most=315u\nR2 out 0 1k\n");
     CHECK(s.process(0.1) == Approx(0.5 * 0.1 / 1.05).epsilon(1e-6));
     CHECK(s.process(1.0) == Approx(0.5 * 0.315).epsilon(1e-6));
     CHECK(s.process(-1.0) == Approx(-0.5 * 0.315).epsilon(1e-6));
@@ -159,7 +160,7 @@ TEST_CASE("an invalid sample counts as unsolved and reset recovers") {
     s.process(std::nan(""));
     CHECK(s.stats().unsolved == 1);
     s.reset();
-    CHECK(gainDb(s, kRate, 1000, 1e-4) == Approx(43.36).margin(0.2));
+    CHECK(gainDb(s, kRate, 1000, 1e-4) == Approx(41.48).margin(0.2));
     CHECK(s.stats().unsolved == 1);
 }
 

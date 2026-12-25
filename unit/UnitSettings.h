@@ -8,12 +8,15 @@
 namespace unit {
 
 // DRIVE. A lamp shines on a light-sensitive resistor (PC2 and PC3, P1501). VR2 and VR4 add a small constant current.
-inline constexpr double kTurboOnTrimAmps = 14.7e-6;    // Fitted: -20 dBm, service notes page 9
-inline constexpr double kTurboOffTrimAmps = 3.55e-6;   // Fitted: -25 dBm, service notes page 9
+inline constexpr double kTurboOnTrimAmps = 24.50e-6;   // Fitted: -20 dBm, service notes page 9
+inline constexpr double kTurboOffTrimAmps = 9.945e-6;  // Fitted: -25 dBm, service notes page 9
 inline constexpr double kOptoOhms = 20e3;              // Estimate: resistance at the current below
 inline constexpr double kOptoAtAmps = 355e-6;          // Derived: lamp current at DRIVE 0, page 12
 inline constexpr double kOptoSlope = 0.9;              // Estimate: typical for this kind of part
 inline constexpr double kOptoMaxOhms = 5e6;            // Estimate: resistance in the dark
+
+// The gain chips (M5241L).
+inline constexpr double kToneChipBeta = 100.0;         // Estimate: how many times less than the signal the pins draw
 
 // How fast knobs and switches act.
 inline constexpr double kToneKnobSeconds = 0.0221;     // Derived: 4.7K x 4.7 uF, page 10

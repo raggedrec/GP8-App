@@ -1,4 +1,5 @@
 #include "unit/Controls.h"
+#include "unit/ToneChip.h"
 #include "unit/UnitSettings.h"
 
 #include <catch2/catch_approx.hpp>
@@ -7,18 +8,33 @@
 using Catch::Approx;
 using namespace unit;
 
-// Worked out by hand from the resistors around pins 3 and 6 of IC52.
-TEST_CASE("TONE sets the treble chip's control voltage") {
-    CHECK(trebleControlVolts(toneVolts(0)) == Approx(-0.1253).margin(2e-4));
-    CHECK(trebleControlVolts(toneVolts(50)) == Approx(-0.0523).margin(2e-4));
-    CHECK(trebleControlVolts(toneVolts(100)) == Approx(0.0207).margin(2e-4));
+// Worked out separately from the resistors around IC52, the two 30K resistors inside it, and the current its pins draw.
+TEST_CASE("TONE sets how much treble the tone chip lets through") {
+    CHECK(overdriveTone(toneVolts(0)).treble == Approx(0.023).margin(0.003));
+    CHECK(overdriveTone(toneVolts(50)).treble == Approx(0.250).margin(0.01));
+    CHECK(overdriveTone(toneVolts(100)).treble == Approx(0.782).margin(0.01));
+    CHECK(overdriveTone(toneVolts(50)).sum == Approx(0.946).margin(0.01));
+}
+
+TEST_CASE("the tone chip's pins that share pin 3 affect each other") {
+    const Pin3 shared{47e3, 1e3, 2, 1e3};
+    const auto low = toneChipGains<2>({{{0.2, 4.4e3}, {0.0, 4.4e3}}}, shared);
+    const auto high = toneChipGains<2>({{{0.2, 4.4e3}, {0.45, 4.4e3}}}, shared);
+    CHECK(low[0] == Approx(0.0622).margin(0.001));
+    CHECK(high[0] == Approx(0.0544).margin(0.001));  // pin 3 carries less current, so it sits higher
+}
+
+TEST_CASE("several resistors to one pin") {
+    const auto pin = joined({{15.0, 100e3}, {0.0, 2.2e3}});
+    CHECK(pin.volts == Approx(0.3229).epsilon(1e-3));
+    CHECK(pin.ohms == Approx(2152.6).epsilon(1e-3));
 }
 
 // At DRIVE 100, the resistances at which ngspice gives Roland's published levels.
 TEST_CASE("DRIVE sets the light-controlled resistor") {
-    CHECK(driveOhms(driveVolts(100), kTurboOnTrimAmps) == Approx(351e3).epsilon(0.01));
-    CHECK(driveOhms(driveVolts(100), kTurboOffTrimAmps) == Approx(1265e3).epsilon(0.01));
-    CHECK(driveOhms(driveVolts(0), kTurboOnTrimAmps) == Approx(19.3e3).epsilon(0.01));
+    CHECK(driveOhms(driveVolts(100), kTurboOnTrimAmps) == Approx(221.8e3).epsilon(0.01));
+    CHECK(driveOhms(driveVolts(100), kTurboOffTrimAmps) == Approx(499.4e3).epsilon(0.01));
+    CHECK(driveOhms(driveVolts(0), kTurboOnTrimAmps) == Approx(18.86e3).epsilon(0.01));
     CHECK(driveOhms(driveVolts(100), 1e-9) == Approx(5e6));  // never higher than the part can go
 }
 

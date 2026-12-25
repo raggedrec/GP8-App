@@ -25,7 +25,7 @@ OverdriveUnit::OverdriveUnit()
     : inputAmp(load(circuits::kInputAmp)), send(load(circuits::kSend)), turboOn{load(circuits::kOverdriveTurboOn)},
       turboOff{load(circuits::kOverdriveTurboOff)}, tone{load(circuits::kOverdriveTone)},
       onDriveParam(turboOn.solver.param("drive_ohms")), offDriveParam(turboOff.solver.param("drive_ohms")),
-      trebleParam(tone.solver.param("treble_vc")) {}
+      trebleParam(tone.solver.param("treble")), sumParam(tone.solver.param("sum")) {}
 
 void OverdriveUnit::prepare(double sampleRate, int maxBlock) {
     blockLimit = juce::jmax(1, maxBlock);
@@ -85,7 +85,9 @@ void OverdriveUnit::updateKnobs() noexcept {
 void OverdriveUnit::applyKnobs() noexcept {
     turboOn.solver.setParam(onDriveParam, driveOhms(driveNow, kTurboOnTrimAmps));
     turboOff.solver.setParam(offDriveParam, driveOhms(driveNow, kTurboOffTrimAmps));
-    tone.solver.setParam(trebleParam, trebleControlVolts(toneNow));
+    const auto passed = overdriveTone(toneNow);
+    tone.solver.setParam(trebleParam, passed.treble);
+    tone.solver.setParam(sumParam, passed.sum);
 }
 
 std::uint64_t OverdriveUnit::unsolvedSamples() const noexcept {

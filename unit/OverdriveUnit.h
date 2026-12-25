@@ -52,7 +52,7 @@ private:
 
     engine::Solver inputAmp, send;
     Circuit turboOn, turboOff, tone;
-    int onDriveParam, offDriveParam, trebleParam;
+    int onDriveParam, offDriveParam, trebleParam, sumParam;
 
     std::unique_ptr<juce::dsp::Oversampling<double>> oversampling;
     juce::AudioBuffer<double> buffer;

@@ -1,4 +1,4 @@
-.param drive_ohms=351k
+.param drive_ohms=222k
 V56 p56 0 5.6
 V26 p26 0 2.6
 C145 in q1 1u

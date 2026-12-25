@@ -1,4 +1,4 @@
-.param treble_vc=-0.0523
+.param treble=0.250 sum=0.946
 VP p15 0 15
 VM m15 0 -15
 R174 p15 bias 120k
@@ -11,9 +11,9 @@ C91 in l1 10u
 R161 l1 l2 6.8k
 C90 l2 0 0.047u
 R160 l2 i2 6.8k
-X1 i1 c1 vca vc={treble_vc}
+X1 i1 c1 amp gain={treble} most=315u
 R158 c1 i2 10k
-X2 i2 c2 vca vc=0.0534
+X2 i2 c2 amp gain={sum} most=315u
 R163 c2 0 15k
 C93 c2 m1 0.047u
 R323 m1 0 1meg

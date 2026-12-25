@@ -1,5 +1,6 @@
 #include "unit/Controls.h"
 
+#include "unit/ToneChip.h"
 #include "unit/UnitSettings.h"
 
 #include <algorithm>
@@ -10,12 +11,12 @@ namespace unit {
 double toneVolts(double tone0to100) { return 5.0 * tone0to100 / 100.0; }
 double driveVolts(double drive0to100) { return 5.0 * (1.0 - drive0to100 / 100.0); }
 
-double trebleControlVolts(double volts) {
-    // Pin 6 of IC52 is fed from +15 V through 470K and from the control voltage through R171 (150K) and the 4.7K in
-    // its line, and is held near ground by 4.7K. Pin 3 sits at a fixed voltage from R165 and R167.
-    constexpr double fromSupply = 1.0 / 470e3, fromControl = 1.0 / 154.7e3, toGround = 1.0 / 4.7e3;
-    constexpr double pin3 = 15.0 * 1.5 / (82.0 + 1.5);
-    return (15.0 * fromSupply + volts * fromControl) / (fromSupply + fromControl + toGround) - pin3;
+OverdriveTone overdriveTone(double volts) {
+    // Pin 6 of IC52: R173 to +15 V, R171 and the 4.7K in the control voltage's line, R169 to ground. Pin 7: R172, R170.
+    const auto gains = toneChipGains<2>({joined({{15.0, 470e3}, {volts, 150e3 + 4.7e3}, {0.0, 4.7e3}}),
+                                         joined({{15.0, 100e3}, {0.0, 2.2e3}})},
+                                        {82e3, 1.5e3});  // R165 and R167
+    return {gains[0], gains[1]};
 }
 
 double driveOhms(double volts, double trimAmps) {

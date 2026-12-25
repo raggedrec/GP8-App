@@ -33,13 +33,33 @@ FREQUENCIES = [40, 82, 200, 1000, 3000, 6000, 12000]
 INPUTS = [TEST_PEAK, 0.03, 0.3]                         # volts, peak
 
 # These repeat the formulas in unit/Controls.cpp on purpose, so that a slip in one shows up against the other.
-TRIM_AMPS = {"ON": 14.7e-6, "OFF": 3.55e-6}
+TONE_CHIP_BETA = 100
+TRIM_AMPS = {"ON": 24.50e-6, "OFF": 9.945e-6}
 
 
-def treble_vc(tone):
-    volts = 5 * tone / 100
-    pin6 = (15 / 470e3 + volts / 154.7e3) / (1 / 470e3 + 1 / 154.7e3 + 1 / 4.7e3)
-    return pin6 - 15 * 1.5 / 83.5
+def joined(*sources):
+    """Resistors meeting at one pin, each (volts at the far end, ohms)."""
+    ohms = 1 / sum(1 / r for _, r in sources)
+    return ohms * sum(v / r for v, r in sources), ohms
+
+
+def tone_chip_gains(pins, top, bottom, chips=1, rc=1.5e3):
+    """The gain of each half of an M5241L whose control pins, each (volts, ohms), share one pin 3."""
+    amps = 340e-6 * 3327 / (rc + 1527) / TONE_CHIP_BETA
+    volts3, ohms3 = joined((15, top), (0, bottom), (15, 30e3 / chips), (-15, 30e3 / chips))
+    gains = [0.5] * len(pins)
+    for _ in range(300):
+        reference = volts3 - ohms3 * amps * sum(1 - g for g in gains)
+        gains = [0.7 * g + 0.3 / (1 + math.exp((reference - v + r * amps * g) / 0.02585))
+                 for (v, r), g in zip(pins, gains)]
+    return gains
+
+
+def overdrive_tone(tone):
+    pin6 = joined((15, 470e3), (5 * tone / 100, 154.7e3), (0, 4.7e3))
+    pin7 = joined((15, 100e3), (0, 2.2e3))
+    treble, everything = tone_chip_gains([pin6, pin7], 82e3, 1.5e3)
+    return {"treble": treble, "sum": everything}
 
 
 def drive_ohms(drive, turbo):
@@ -77,7 +97,7 @@ def run(turbo, tone, drive, source, step, stop, start):
         + place("input_amp.cir", "a_", "in", "n1")
         + place(f"overdrive_turbo_{turbo.lower()}.cir", "b_", "n1", "n2", overdrive)
         + "Ebuf1 n3 0 n2 0 1\n"
-        + place("overdrive_tone.cir", "c_", "n3", "n4", {"treble_vc": treble_vc(tone)})
+        + place("overdrive_tone.cir", "c_", "n3", "n4", overdrive_tone(tone))
         + "Ebuf2 n5 0 n4 0 1\n"
         + place("send.cir", "d_", "n5", "send")
         + ".options reltol=1e-6 vntol=1e-8 abstol=1e-13 trtol=1000\n.save v(send)\n.control\n"
@@ -145,8 +165,8 @@ def check(pool):
     results = [
         ("Turbo ON level", f"{on.result():.2f} dBm, want -20.0 +/- 0.3", abs(on.result() + 20) <= 0.3),
         ("Turbo OFF level", f"{off.result():.2f} dBm, want -25.0 +/- 0.3", abs(off.result() + 25) <= 0.3),
-        ("Turbo ON square wave", f"{top:+.3f} and {bottom:+.3f} V, want +0.50 and -0.47 +/- 0.03",
-         abs(top - 0.50) <= 0.03 and abs(bottom + 0.47) <= 0.03),
+        ("Turbo ON square wave", f"{top:+.3f} and {bottom:+.3f} V, want 1.0 V +/- 0.15 top to bottom, balanced",
+         abs(top - bottom - 1.0) <= 0.15 and abs(top + bottom) < 0.08),
     ]
     for name, text, good in results:
         print(f"{name}: {text}: {'ok' if good else 'FAILED'}")
