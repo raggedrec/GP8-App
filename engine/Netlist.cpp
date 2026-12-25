@@ -154,12 +154,22 @@ private:
                 e.model = model(line, w[3]);
                 break;
             case 'X':
-                need(8);
-                addNodes(2);
-                if (lower(w[3]) != "amp" || lower(w[4]) != "gain" || lower(w[6]) != "most")
-                    throw NetlistError(line, "expected: " + w[0] + " in out amp gain=VALUE most=AMPS");
-                e.value = value(w[5]);
-                e.most = value(w[7]);
+                if (w.size() == 5 && lower(w[4]) == "opamp") {
+                    e.kind = 'O';
+                    addNodes(3);
+                } else if (w.size() == 8 && lower(w[3]) == "amp" && lower(w[4]) == "gain" && lower(w[6]) == "most") {
+                    e.kind = 'A';
+                    addNodes(2);
+                    e.value = value(w[5]);
+                    e.most = value(w[7]);
+                } else if (w.size() == 6 && lower(w[3]) == "ota" && lower(w[4]) == "gm") {
+                    e.kind = 'T';
+                    addNodes(2);
+                    e.value = value(w[5]);
+                } else {
+                    throw NetlistError(line, "expected: " + w[0] + " plus minus out opamp, " + w[0] +
+                                                 " in out amp gain=VALUE most=AMPS or " + w[0] + " in out ota gm=VALUE");
+                }
                 break;
             default: throw NetlistError(line, "unknown part " + w[0]);
         }

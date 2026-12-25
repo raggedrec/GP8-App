@@ -117,12 +117,20 @@ private:
     }
 };
 
-struct Pnp {
+// An NPN is a PNP with every voltage and current the other way round, so both are worked out as a PNP.
+struct Bipolar {
+    double sign;  // 1 for PNP, -1 for NPN
     double forwardGain, reverseGain;
     Junction junction;  // either one, from the emitter or the collector to the base
 
-    explicit Pnp(const Model& m)
-        : forwardGain(m.values.at("bf")), reverseGain(m.values.at("br")), junction{m.values.at("is"), kThermalVolts} {}
+    explicit Bipolar(const Model& m)
+        : sign(m.type == "npn" ? -1.0 : 1.0), forwardGain(m.values.at("bf")), reverseGain(m.values.at("br")),
+          junction{m.values.at("is"), kThermalVolts} {}
+};
+
+struct OpAmp {
+    static constexpr double kGain = 1e5;
+    static constexpr double kMostVolts = 13.5;  // uPC4570, typical from supplies of 15 V either way
 };
 
 // A gain-control chip: a current goes into an input that stays near ground, and a multiple of it comes out.
@@ -133,6 +141,17 @@ struct GainChip {
     static int overload(double inputVolts, double mostAmps) noexcept {
         const double most = mostAmps * kInputOhms;
         return inputVolts >= most ? 1 : inputVolts <= -most ? -1 : 0;
+    }
+};
+
+// One stage of the phaser's chip: a pair of transistors that turns a small voltage into a current, and levels off.
+struct PhaserCell {
+    static constexpr double kReach = 2.0 * kThermalVolts;
+
+    // Per siemens of the stage's gain, in volts.
+    static Curve pass(double inputVolts) noexcept {
+        const double t = std::tanh(inputVolts / kReach);
+        return {kReach * t, 1.0 - t * t};
     }
 };
 

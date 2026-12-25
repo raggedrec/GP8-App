@@ -67,7 +67,7 @@ TEST_CASE("connects parts, settings and models") {
     CHECK(off.models[static_cast<size_t>(zener.model)].values.at("n") == Approx(14.3));
 
     const auto tone = engine::parseNetlist(circuits::kOverdriveTone, circuits::kModels);
-    CHECK(count(tone, 'X') == 2);
+    CHECK(count(tone, 'A') == 2);
     CHECK(part(tone, "X1").value.param == 0);
     CHECK(part(tone, "X2").value.param == 1);
     CHECK(part(tone, "X2").most.number == Approx(315e-6));
@@ -85,5 +85,10 @@ TEST_CASE("says which line is wrong") {
     CHECK(errorLine("V1 a b 5\n") == 1);  // supplies always go to ground
     CHECK(errorLine("R1 in out 0\n") == 1);
     CHECK(errorLine("X1 in out amp gain=1\n") == 1);
+    CHECK(errorLine("R1 in out 1k\nX1 in out amp 1 most=1u\n") == 2);
+    CHECK(errorLine("X1 in out ota 1m\n") == 1);
+    CHECK(errorLine("X1 in out ota gain=1m\n") == 1);
+    CHECK(errorLine("X1 in out mystery gm=1\n") == 1);
+    CHECK(errorLine("R1 in out 1k\nX1 in out opamp\n") == 2);
     CHECK(errorLine("X1 in out vca gain=1 most=1u\n") == 1);
 }

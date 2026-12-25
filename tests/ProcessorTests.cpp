@@ -213,10 +213,13 @@ TEST_CASE("the output never passes the safe ceiling") {
     set(host.rack, "input_level", 24);
     set(host.rack, "od_drive", 100);
     set(host.rack, "master_volume", 100);
+    // The input amp clips before a normal sound gets this loud. Narrow pulses still do, because the capacitors after it
+    // move the middle of the wave away from 0 V.
+    const auto pulses = [](int i) { return i % 100 < 10 ? 1.0 : -1.0; };
     double loudest = 0.0;
     for (const float on : {1.0f, 0.0f}) {
         set(host.rack, "od_on", on);
-        const auto out = host.play(0.5, noise);
+        const auto out = host.play(0.5, pulses);
         for (const double v : out[0])
             loudest = std::max(loudest, std::abs(v));
     }

@@ -97,6 +97,96 @@ TEST_CASE("tone chip overloads") {
     CHECK(s.process(-1.0) == Approx(-0.5 * 0.315).epsilon(1e-6));
 }
 
+// Worked out by hand: 10K in and 100K back is a gain of 10, and the op-amp cannot go past 13.5 V.
+TEST_CASE("an op-amp stops at its supply and comes back") {
+    auto s = load("R1 in n 10k\nR2 n out 100k\nX1 0 n out opamp\n");
+    CHECK(s.process(1.0) == Approx(-10.0).margin(0.002));
+    CHECK(s.process(3.0) == Approx(-13.5));
+    CHECK(s.nodeVoltage("n") == Approx(1.5).margin(0.001));  // no longer held at 0 V
+    CHECK(s.process(1.0) == Approx(-10.0).margin(0.002));
+    CHECK(s.process(-3.0) == Approx(13.5));
+    CHECK(s.process(0.0) == Approx(0.0).margin(1e-6));
+}
+
+// Worked out by hand: the input amp has a gain of 5.545, so it clips above 2.43 V.
+TEST_CASE("the input amp distorts by itself when the guitar is far too loud") {
+    const auto peakFor = [](double volts) {
+        auto s = load(circuits::kInputAmp);
+        double most = 0.0;
+        for (int i = 0; i < 19200; ++i) {
+            const double y = s.process(volts * std::sin(2.0 * std::numbers::pi * 1000.0 * i / kRate));
+            if (i > 9600)
+                most = std::max(most, std::abs(y));
+        }
+        CHECK(s.stats().unsolved == 0);
+        return most;
+    };
+    CHECK(peakFor(2.0) == Approx(11.1).margin(0.2));
+    CHECK(peakFor(4.0) == Approx(13.5).margin(0.01));
+}
+
+// An op-amp whose output goes into the input of the next, both far past the supply, with a capacitor across the first.
+TEST_CASE("op-amps in a row clip without upsetting the solver") {
+    auto s = load("R1 in a 1k\nR2 a b 100k\nC2 a b 100p\nX1 0 a b opamp\nR3 b c 1k\nR4 c out 100k\nX2 0 c out opamp\n");
+    double most = 0.0;
+    for (int i = 0; i < 19200; ++i)
+        most = std::max(most, std::abs(s.process(5.0 * std::sin(2.0 * std::numbers::pi * 3000.0 * i / kRate))));
+    CHECK(most == Approx(13.5));
+    CHECK(s.stats().unsolved == 0);
+    s.reset();
+    CHECK(s.process(0.0) == Approx(0.0).margin(1e-6));
+}
+
+// Worked out by hand: a gain of -2.5 sends 250 uA the other way for 100 uA in, and no more than "most" gets in.
+TEST_CASE("gain chip that inverts, with a limit that can change") {
+    auto s = load(".param g=1 top=200u\nR1 in a 9.95k\nX1 a out amp gain={g} most={top}\nR2 out 0 1k\n");
+    s.setParam(s.param("g"), -2.5);
+    CHECK(s.process(1.0) == Approx(-0.25).epsilon(1e-6));
+    CHECK(s.process(-1.0) == Approx(0.25).epsilon(1e-6));
+    CHECK(s.process(10.0) == Approx(-0.5).epsilon(1e-6));
+    s.setParam(s.param("top"), 50e-6);
+    CHECK(s.process(1.0) == Approx(-0.125).epsilon(1e-6));
+}
+
+// Worked out by hand from I = gm x 51.7 mV x tanh(V / 51.7 mV).
+TEST_CASE("phaser cell") {
+    auto s = load(".param gm=1m\nR1 in a 100k\nX1 a out ota gm={gm}\nR2 out 0 1k\n");
+    for (const double volts : {0.01, 0.0517, 0.2, -0.2})
+        CHECK(s.process(volts) == Approx(0.0517 * std::tanh(volts / 0.0517)).epsilon(1e-3));  // draws no current
+    s.setParam(s.param("gm"), 3e-3);
+    CHECK(s.process(0.0517) == Approx(3.0 * 0.0517 * std::tanh(1.0)).epsilon(1e-3));
+    CHECK(s.process(0.0) == Approx(0.0).margin(1e-9));
+    CHECK(s.stats().unsolved == 0);
+}
+
+// Worked out by hand: 1 mA at V(be) = 25.85 mV x ln(1e-3 / 1e-14), and 1/300 of it into the base.
+TEST_CASE("NPN transistor") {
+    auto s = load("VC c 0 5\nR1 in b 100k\nQ1 c b e C2458\nR2 e 0 1\nR3 b out 1\n");
+    const double base = 0.02585 * std::log(1e-3 / 1e-14);
+    s.process(base + 1e-3 / 300.0 * 100e3 + 1.0033e-3);
+    CHECK(s.nodeVoltage("e") == Approx(1.0033e-3).epsilon(0.005));  // 1 ohm, so volts are amps
+    CHECK(s.nodeVoltage("b") == Approx(base + 1.0033e-3).epsilon(0.005));
+    s.process(-2.0);
+    CHECK(s.nodeVoltage("e") == Approx(0.0).margin(1e-6));  // off
+}
+
+TEST_CASE("a supply can change while running") {
+    auto s = load(".param volts=5\nV1 top 0 {volts}\nR1 top out 1k\nR2 out 0 1k\nR3 out in 1meg\n");
+    CHECK(s.process(0.0) == Approx(2.4988).margin(1e-3));
+    s.setParam(s.param("volts"), 3.0);
+    CHECK(s.process(0.0) == Approx(1.4993).margin(1e-3));
+    CHECK(s.nodeVoltage("top") == Approx(3.0));
+    s.reset();
+    CHECK(s.process(0.0) == Approx(1.4993).margin(1e-3));
+    // The same where a diode is connected straight to it, and with a capacitor that has to settle.
+    auto d = load(".param volts=5\nV1 top 0 {volts}\nD1 top a RD47F\nR1 a 0 1k\nR2 a out 1k\nC1 out 0 1u\nR3 out in 1meg\n");
+    const double high = d.nodeVoltage("out");
+    d.setParam(d.param("volts"), 3.0);
+    d.reset();
+    CHECK(high - d.process(0.0) == Approx(2.0).margin(0.03));
+    CHECK(d.stats().unsolved == 0);
+}
+
 // The voltages are from NEC's curve for the RD4.7ES, data sheet D13935EJ6V0DS00, figure 1.
 TEST_CASE("zener curve") {
     struct Point { const char* resistor; double volts; };

@@ -68,7 +68,8 @@ def drive_ohms(drive, turbo):
     return min(20e3 * (amps / 355e-6) ** -0.9, 5e6)
 
 
-NODE_COUNT = {"V": 2, "R": 2, "C": 2, "J": 3, "Q": 3, "D": 2, "E": 4, "X": 2}
+NODE_COUNT = {"V": 2, "R": 2, "C": 2, "J": 3, "Q": 3, "D": 2, "E": 4}
+CHIP_NODE_COUNT = {"opamp": 3, "amp": 2, "ota": 2}
 
 
 def place(filename, prefix, node_in, node_out, settings=None):
@@ -78,7 +79,10 @@ def place(filename, prefix, node_in, node_out, settings=None):
         words = line.split()
         if not words or words[0].startswith((".", "*")):
             continue
-        count = NODE_COUNT[words[0][0].upper()]
+        if words[0][0].upper() == "X":
+            count = next(n for kind, n in CHIP_NODE_COUNT.items() if words[1 + n] == kind)
+        else:
+            count = NODE_COUNT[words[0][0].upper()]
         names = {"0": "0", "in": node_in, "out": node_out}
         nodes = [names.get(n, prefix + n) for n in words[1:1 + count]]
         text = " ".join([words[0][0] + prefix + words[0]] + nodes + words[1 + count:])

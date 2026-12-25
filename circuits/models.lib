@@ -1,9 +1,23 @@
 .model K184 NJF(VTO=-0.6 BETA=12.5m LAMBDA=3m IS=1e-15)
 .model A1335 PNP(IS=1e-14 BF=300 BR=1)
+.model C2458 NPN(IS=1e-14 BF=300 BR=1)
 .model RD47F D(IS=1e-14 N=1)
 .model RD47R D(IS=9.15n N=14.3)
+* uPC4570: gain 1e5, 15 MHz, 7 V per microsecond, and an output that stops at 13.5 V. The app's own solver treats it as
+* infinitely fast, which makes no difference below 20 kHz, but ngspice cannot find an answer without the speed limits.
+.subckt opamp p n out
+Ba 0 a I={7m*tanh(0.0942*(V(p)-V(n))/7m)}
+Ra a 0 1.0616meg
+Ca a 0 1n
+Bc a 0 I={max(0,V(a)-13.5)+min(0,V(a)+13.5)}
+Eo b 0 a 0 1
+Ro b out 0.1
+.ends
 .subckt amp in out PARAMS: gain=1 most=315u
 Vs in s 0
 Rs s 0 50
 Bo 0 out I={gain}*max(-{most},min({most},i(Vs)))
+.ends
+.subckt ota in out PARAMS: gm=1m
+Bo 0 out I={gm}*0.0517*tanh(V(in)/0.0517)
 .ends

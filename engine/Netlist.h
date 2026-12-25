@@ -25,16 +25,16 @@ struct Param {
 };
 
 struct Model {
-    std::string name, type;                 // type is lower case: "njf", "pnp", "d"
+    std::string name, type;                 // type is lower case: "njf", "pnp", "npn", "d"
     std::map<std::string, double> values;   // keys are lower case
 };
 
 struct Element {
-    char kind = 0;  // one of R C V J Q D E X
+    char kind = 0;  // one of R C V J Q D E, or for the X lines: O (op-amp), A (gain chip) or T (phaser cell)
     std::string name;
     std::vector<int> nodes;
     Value value;
-    Value most;      // X: the strongest input current it passes
+    Value most;      // A: the strongest input current it passes
     int model = -1;
 };
 

@@ -125,7 +125,7 @@ C149, R307, R299, R305, R306, C145, C88, R154 and R155 are shared by both overdr
 | `RQ26`, `RQ19`, `RQ33`, `RQ34` | JFET switches Q26, Q19, Q33 and Q34 while they are on, 60 ohm | Typical on-resistance of a 2SK184GR (1 / 15 mS). Not critical: each sits in series with at least 10K |
 | `RPC2`, `RPC3` | The light-controlled resistors in opto-isolators PC2 and PC3 (P1501) | Set by DRIVE. See `unit/UnitSettings.h` |
 | `CD36`, `CD37` | Capacitance of zeners D36 and D37, 150 pF | Estimate. NEC does not publish it |
-| `E4b` | Op-amp IC4b | Treated as ideal, gain 100,000 |
+| `X4b` | Op-amp IC4b, µPC4570HA | Gain 100,000. Its output stops at 13.5 V either way: typical in NEC's data sheet, from ±15 V supplies. For ngspice also its 15 MHz and 7 V per microsecond |
 | `X1`, `X2` | The two halves of IC52, M5241L. Their gains come from TONE and the resistors R165 to R173, see `unit/Controls.cpp` | Mitsubishi datasheet, which also shows the two 30K resistors inside the chip that stage 1 missed |
 | `VP`, `VM` | The +15 V and -15 V supplies | Service notes, pages 12 and 15 |
 | `K184` model | 2SK184GR | Middle of Toshiba's published range |
