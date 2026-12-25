@@ -1,5 +1,6 @@
 // The panel, worked the way a person works it: by clicking where things are drawn.
 #include "plugin/Branding.h"
+#include "plugin/DotMatrix.h"
 #include "plugin/RackEditor.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -8,6 +9,8 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+
+#include <map>
 
 using Catch::Approx;
 
@@ -63,6 +66,15 @@ struct Panel {
         hit->mouseDown(mouse(*hit, middle.toFloat(), down));
         hit->mouseUp(mouse(*hit, middle.toFloat(), down));
     }
+    static bool sameLook(juce::Component& a, juce::Component& b) {
+        const auto one = a.createComponentSnapshot(a.getLocalBounds()), two = b.createComponentSnapshot(b.getLocalBounds());
+        const juce::Image::BitmapData x(one, juce::Image::BitmapData::readOnly), y(two, juce::Image::BitmapData::readOnly);
+        for (int row = 0; row < x.height; ++row)
+            for (int column = 0; column < x.width; ++column)
+                if (x.getPixelColour(column, row) != y.getPixelColour(column, row))
+                    return false;
+        return x.width == y.width && x.height == y.height;
+    }
     // How many pixels of a part glow in the display's lit colour.
     int glowing(const juce::String& id) {
         const auto image = part(id).createComponentSnapshot(part(id).getLocalBounds());
@@ -75,20 +87,110 @@ struct Panel {
     }
 };
 
+struct Effect {
+    const char *key, *on;
+    std::vector<const char*> knobs;
+};
+const std::vector<Effect> kEffects{{"key1", "df_on", {"df_sens", "df_cutoff", "df_q"}},
+                                   {"key2", "cs_on", {"cs_attack", "cs_sustain"}},
+                                   {"key3", "od_on", {"od_tone", "od_drive"}},
+                                   {"key4", "ds_on", {"ds_tone", "ds_dist"}},
+                                   {"key5", "ph_on", {"ph_rate", "ph_depth", "ph_resonance"}},
+                                   {"key6", "eq_on", {"eq_hi", "eq_mid", "eq_lo", "eq_level"}}};
+
+// Every button that flips a setting: the part's ID and the setting's.
+std::vector<std::pair<const char*, const char*>> buttons() {
+    std::vector<std::pair<const char*, const char*>> all{
+        {"power", "power"}, {"input_socket", "input_socket"}, {"od_turbo", "od_turbo"}, {"df_up", "df_up"}};
+    for (const auto& effect : kEffects)
+        all.push_back({effect.key, effect.on});
+    return all;
+}
+
+// Every knob and slider. Their IDs are those of their settings.
+std::vector<const char*> knobs() {
+    std::vector<const char*> all{"input_level", "master_volume"};
+    for (const auto& effect : kEffects)
+        all.insert(all.end(), effect.knobs.begin(), effect.knobs.end());
+    return all;
+}
+
 }  // namespace
 
-TEST_CASE("the display shows the rack's own messages") {
+TEST_CASE("the display shows the number of each effect that is on") {
     using Lines = std::array<std::string, 2>;
-    CHECK(displayLines(true, true) == Lines{"Overdrive       ", "* * 3 * * * * * "});
-    CHECK(displayLines(true, false) == Lines{"Overdrive       ", "* * * * * * * * "});
-    CHECK(displayLines(false, true) == Lines{"                ", "                "});
-    CHECK(displayLines(false, false) == Lines{"                ", "                "});
+    const auto lines = [](bool power, const std::array<bool, 8>& on) { return displayLines(power, on, "Compressor"); };
+    CHECK(lines(true, {}) == Lines{"Compressor      ", "* * * * * * * * "});
+    CHECK(lines(true, {false, true, true, false, false, true}) == Lines{"Compressor      ", "* 2 3 * * 6 * * "});
+    CHECK(lines(true, {true, true, true, true, true, true, true, true}) == Lines{"Compressor      ", "1 2 3 4 5 6 7 8 "});
+    CHECK(lines(false, {true, true}) == Lines{"                ", "                "});
+}
+
+TEST_CASE("the display names the effect touched last") {
+    Panel panel;
+    const auto shows = [&panel](const char* name) {
+        std::array<bool, 8> on{};
+        for (size_t i = 0; i < kEffects.size(); ++i)
+            on[i] = panel.get(kEffects[i].on) > 0.5f;
+        DotMatrix wanted;
+        wanted.setBounds(panel.part("display").getLocalBounds());
+        wanted.setLines(displayLines(true, on, name));
+        return Panel::sameLook(wanted, panel.part("display"));
+    };
+    CHECK(shows("Overdrive"));
+    panel.click("key6");
+    CHECK(shows("Equalizer"));
+    panel.click("df_q");
+    CHECK(shows("Dynamic Filter"));
+    panel.click("df_up");
+    CHECK(shows("Dynamic Filter"));
+    panel.click("ph_rate");
+    CHECK(shows("Phaser"));
+    panel.click("master_volume");  // belongs to no effect
+    CHECK(shows("Phaser"));
+    panel.set("cs_on", 1);  // by a music program, not by hand
+    CHECK(shows("Phaser"));
+}
+
+TEST_CASE("each key switches its own effect") {
+    Panel panel;
+    for (const auto& pressed : kEffects) {
+        INFO(pressed.key);
+        std::map<std::string, float> before;
+        for (const auto& effect : kEffects)
+            before[effect.on] = panel.get(effect.on);
+        const int glow = panel.glowing(pressed.key);
+        panel.click(pressed.key);
+        for (const auto& effect : kEffects)
+            CHECK(panel.get(effect.on) == (&effect == &pressed ? 1.0f - before[effect.on] : before[effect.on]));
+        CHECK(panel.glowing(pressed.key) != glow);  // its light
+    }
+}
+
+TEST_CASE("keys 7 and 8 do nothing yet") {
+    Panel panel;
+    const auto settings = [&panel] {
+        std::vector<float> all;
+        for (auto* p : panel.rack.getParameters())
+            all.push_back(p->getValue());
+        return all;
+    };
+    for (const auto& [key, tip] : {std::pair{"key7", "Digital Delay, coming in stage 3"},
+                                   std::pair{"key8", "Digital Chorus, coming in stage 3"}}) {
+        INFO(key);
+        const auto before = settings();
+        const int display = panel.glowing("display");
+        panel.click(key);
+        CHECK(settings() == before);
+        CHECK(panel.glowing("display") == display);
+        CHECK_FALSE(dynamic_cast<juce::Button&>(panel.part(key)).getToggleState());
+        CHECK(dynamic_cast<juce::TooltipClient&>(panel.part(key)).getTooltip() == tip);
+    }
 }
 
 TEST_CASE("clicking a button flips its setting, and clicking again flips it back") {
     Panel panel;
-    for (const auto& [id, setting] :
-         {std::pair{"effect3", "od_on"}, std::pair{"power", "power"}, std::pair{"turbo", "od_turbo"}}) {
+    for (const auto& [id, setting] : buttons()) {
         INFO(id);
         const float before = panel.get(setting);
         panel.click(id);
@@ -100,8 +202,7 @@ TEST_CASE("clicking a button flips its setting, and clicking again flips it back
 
 TEST_CASE("buttons follow settings changed elsewhere") {
     Panel panel;
-    for (const auto& [id, setting] :
-         {std::pair{"effect3", "od_on"}, std::pair{"power", "power"}, std::pair{"turbo", "od_turbo"}})
+    for (const auto& [id, setting] : buttons())
         for (const float value : {0.0f, 1.0f}) {
             INFO(id);
             panel.set(setting, value);
@@ -109,32 +210,53 @@ TEST_CASE("buttons follow settings changed elsewhere") {
         }
 }
 
-TEST_CASE("knobs and settings follow each other") {
+TEST_CASE("every knob moves its own setting") {
     Panel panel;
-    for (const auto& [id, setting] :
-         {std::pair{"tone", "od_tone"}, std::pair{"drive", "od_drive"}, std::pair{"master", "master_volume"},
-          std::pair{"input_level", "input_level"}}) {
+    for (const char* id : knobs())
+        panel.set(id, 7);
+    for (const char* id : knobs()) {
         INFO(id);
-        panel.set(setting, 13);
+        panel.set(id, 13);
         CHECK(panel.slider(id).getValue() == Approx(13));
         panel.slider(id).setValue(21, juce::sendNotificationSync);
-        CHECK(panel.get(setting) == Approx(21));
+        for (const char* other : knobs())
+            CHECK(panel.get(other) == Approx(other == id ? 21 : 7));
+        panel.set(id, 7);
     }
 }
 
 TEST_CASE("alt-click returns a knob to where it started") {
     Panel panel;
     panel.set("od_drive", 87);
-    panel.click("drive", juce::ModifierKeys::altModifier);
+    panel.click("od_drive", juce::ModifierKeys::altModifier);
     CHECK(panel.get("od_drive") == 50);
     panel.set("master_volume", 12);
-    panel.click("master", juce::ModifierKeys::altModifier);
+    panel.click("master_volume", juce::ModifierKeys::altModifier);
     CHECK(panel.get("master_volume") == 70);
+    panel.set("eq_hi", 40);
+    panel.click("eq_hi", juce::ModifierKeys::altModifier);
+    CHECK(panel.get("eq_hi") == 0);
+}
+
+TEST_CASE("every control has a name of its own for screen readers") {
+    Panel panel;
+    auto parts = knobs();
+    for (const auto& button : buttons())
+        parts.push_back(button.first);
+    parts.insert(parts.end(), {"key7", "key8"});
+    std::map<juce::String, const char*> seen;
+    for (const char* id : parts) {
+        INFO(id);
+        const auto name = panel.part(id).getTitle();
+        CHECK(name.length() >= 4);
+        CHECK_FALSE(name.containsAnyOf("_0123456789"));
+        CHECK(seen.insert({name, id}).second);
+    }
 }
 
 TEST_CASE("double-click a knob to type a number") {
     Panel panel;
-    auto& tone = panel.slider("tone");
+    auto& tone = panel.slider("od_tone");
     tone.mouseDoubleClick(Panel::mouse(tone, {10, 10}, juce::ModifierKeys::leftButtonModifier));
     juce::TextEditor* typing = nullptr;
     Panel::eachPart(tone, [&](juce::Component& c) {
@@ -156,7 +278,7 @@ TEST_CASE("the display glows with the power on and goes dark with it off") {
     CHECK(panel.glowing("display") == 0);
     panel.click("power");
     CHECK(panel.glowing("display") == on);
-    panel.click("effect3");
+    panel.click("key3");
     CHECK(panel.glowing("display") != on);  // the 3 becomes a star
 }
 
@@ -176,7 +298,8 @@ TEST_CASE("the panel carries no Roland names") {
         }
     });
     CHECK(labels >= 8);  // the lettering is made of labels, so this search does see it
-    CHECK(words.contains("OVER DRIVE"));
+    for (const char* name : {"DYNAMIC FILTER", "COMPRESSOR", "OVER DRIVE", "DISTORTION", "PHASER", "EQUALIZER"})
+        CHECK(words.contains(name));
     for (const auto& word : words) {
         INFO(word.toStdString());
         CHECK_FALSE(word.containsIgnoreCase("roland"));
@@ -339,7 +462,7 @@ TEST_CASE("the app hears a guitar in either socket of an audio interface") {
 TEST_CASE("every control stays in view and clickable at any size") {
     Panel panel;
     CHECK(panel.editor->getWidth() == 1100);
-    CHECK(panel.editor->getHeight() == 330);
+    CHECK(panel.editor->getHeight() == 470);
     CHECK(panel.editor->isResizable());
     for (const int width : {825, 1100, 1650, 2200}) {
         INFO(width << " wide");
@@ -347,17 +470,22 @@ TEST_CASE("every control stays in view and clickable at any size") {
         REQUIRE(limits != nullptr);
         limits->setBoundsForComponent(panel.editor.get(), {0, 0, width, 100}, false, false, false, true);
         CHECK(panel.editor->getWidth() == width);
-        CHECK(panel.editor->getHeight() == Approx(width * 0.3).margin(1));
-        for (const char* id : {"effect3", "power", "turbo", "tone", "drive", "master", "input_level", "input_socket", "meter",
-                               "display"}) {
+        CHECK(panel.editor->getHeight() == Approx(width * 470.0 / 1100.0).margin(1));
+        auto parts = knobs();
+        for (const auto& button : buttons())
+            parts.push_back(button.first);
+        parts.insert(parts.end(), {"key7", "key8", "meter", "display"});
+        for (const char* id : parts) {
             INFO(id);
             auto& part = panel.part(id);
             CHECK(panel.editor->getLocalBounds().contains(
                 panel.editor->getLocalArea(&part, part.getLocalBounds())));
         }
-        const float before = panel.get("od_turbo");
-        panel.click("turbo");
-        CHECK(panel.get("od_turbo") == 1.0f - before);
+        for (const auto& [id, setting] : buttons()) {
+            const float before = panel.get(setting);
+            panel.click(id);
+            CHECK(panel.get(setting) == 1.0f - before);
+        }
     }
     panel.editor->getConstrainer()->setBoundsForComponent(panel.editor.get(), {0, 0, 5000, 5000}, false, false, false,
                                                          true);

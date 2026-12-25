@@ -16,11 +16,13 @@ constexpr double kMeterFallDbPerSecond = 20.0;
 
 juce::AudioProcessorValueTreeState::ParameterLayout makeParameters() {
     using juce::ParameterID;
-    const auto dial = [](const char* id, const char* label, int start) {
-        return std::make_unique<juce::AudioParameterInt>(ParameterID(id, 1), label, 0, 100, start);
+    // The version is that of the stage that added the setting. Some hosts need it to keep a song's automation in place.
+    int version = 1;
+    const auto dial = [&version](const char* id, const char* label, int start, int least = 0, int most = 100) {
+        return std::make_unique<juce::AudioParameterInt>(ParameterID(id, version), label, least, most, start);
     };
-    const auto button = [](const char* id, const char* label, bool start) {
-        return std::make_unique<juce::AudioParameterBool>(ParameterID(id, 1), label, start);
+    const auto button = [&version](const char* id, const char* label, bool start) {
+        return std::make_unique<juce::AudioParameterBool>(ParameterID(id, version), label, start);
     };
     juce::AudioProcessorValueTreeState::ParameterLayout all;
     all.add(button("power", "POWER", true),
@@ -29,8 +31,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout makeParameters() {
             std::make_unique<juce::AudioParameterFloat>(ParameterID("input_level", 1), "INPUT LEVEL",
                                                         juce::NormalisableRange<float>(-24.0f, 24.0f, 0.1f), 0.0f,
                                                         juce::AudioParameterFloatAttributes().withLabel("dB")),
-            button("od_on", "OVERDRIVE", true), dial("od_tone", "TONE", 50), dial("od_drive", "DRIVE", 50),
-            button("od_turbo", "TURBO", false), dial("master_volume", "MASTER VOLUME", 70));
+            button("od_on", "OVERDRIVE", true), dial("od_tone", "OVERDRIVE TONE", 50),
+            dial("od_drive", "OVERDRIVE DRIVE", 50), button("od_turbo", "OVERDRIVE TURBO", false),
+            dial("master_volume", "MASTER VOLUME", 70));
+    version = 2;
+    all.add(button("df_on", "FILTER", false), dial("df_sens", "FILTER SENS", 50),
+            dial("df_cutoff", "FILTER CUTOFF", 50), dial("df_q", "FILTER Q", 50), button("df_up", "FILTER UP", true));
+    all.add(button("cs_on", "COMPRESSOR", false), dial("cs_attack", "COMPRESSOR ATTACK", 50),
+            dial("cs_sustain", "COMPRESSOR SUSTAIN", 50));
+    all.add(button("ds_on", "DISTORTION", false), dial("ds_tone", "DISTORTION TONE", 50),
+            dial("ds_dist", "DISTORTION DIST", 50));
+    all.add(button("ph_on", "PHASER", false), dial("ph_rate", "PHASER RATE", 50), dial("ph_depth", "PHASER DEPTH", 50),
+            dial("ph_resonance", "PHASER RESONANCE", 50));
+    all.add(button("eq_on", "EQUALIZER", false), dial("eq_hi", "EQUALIZER HI", 0, -50, 50),
+            dial("eq_mid", "EQUALIZER MID", 0, -50, 50), dial("eq_lo", "EQUALIZER LO", 0, -50, 50),
+            dial("eq_level", "EQUALIZER OUT LEVEL", 100));
     return all;
 }
 
@@ -42,9 +57,14 @@ RackProcessor::RackProcessor()
                          .withOutput("Output", juce::AudioChannelSet::stereo())),
       params(*this, nullptr, "RackEight", makeParameters()), power(params.getRawParameterValue("power")),
       inputSocket(params.getRawParameterValue("input_socket")),
-      inputLevel(params.getRawParameterValue("input_level")), odOn(params.getRawParameterValue("od_on")),
-      odTone(params.getRawParameterValue("od_tone")), odDrive(params.getRawParameterValue("od_drive")),
-      odTurbo(params.getRawParameterValue("od_turbo")), masterVolume(params.getRawParameterValue("master_volume")) {}
+      inputLevel(params.getRawParameterValue("input_level")),
+      masterVolume(params.getRawParameterValue("master_volume")),
+      filter(settings("df_on", "df_sens", "df_cutoff", "df_q", "df_up")),
+      compressor(settings("cs_on", "cs_attack", "cs_sustain")),
+      overdrive(settings("od_on", "od_tone", "od_drive", "od_turbo")),
+      distortion(settings("ds_on", "ds_tone", "ds_dist")),
+      phaser(settings("ph_on", "ph_rate", "ph_depth", "ph_resonance")),
+      equalizer(settings("eq_on", "eq_hi", "eq_mid", "eq_lo", "eq_level")) {}
 
 const juce::String RackProcessor::getName() const { return branding::kProductName; }
 
@@ -55,9 +75,15 @@ bool RackProcessor::isBusesLayoutSupported(const BusesLayout& layout) const {
 }
 
 unit::Knobs RackProcessor::knobs() const noexcept {
+    const auto on = [this](Setting button) { return setting(button) > 0.5f; };
+    const auto at = [this](Setting knob) { return static_cast<double>(setting(knob)); };
     unit::Knobs k;
-    k.overdrive = {setting(odOn) > 0.5f, static_cast<double>(setting(odTone)), static_cast<double>(setting(odDrive)),
-                   setting(odTurbo) > 0.5f};
+    k.filter = {on(filter[0]), at(filter[1]), at(filter[2]), at(filter[3]), on(filter[4])};
+    k.compressor = {on(compressor[0]), at(compressor[1]), at(compressor[2])};
+    k.overdrive = {on(overdrive[0]), at(overdrive[1]), at(overdrive[2]), on(overdrive[3])};
+    k.distortion = {on(distortion[0]), at(distortion[1]), at(distortion[2])};
+    k.phaser = {on(phaser[0]), at(phaser[1]), at(phaser[2]), at(phaser[3])};
+    k.equalizer = {on(equalizer[0]), at(equalizer[1]), at(equalizer[2]), at(equalizer[3]), at(equalizer[4])};
     return k;
 }
 
@@ -175,8 +201,17 @@ void RackProcessor::setStateInformation(const void* data, int size) {
     if (data == nullptr || size <= 0)
         return;
     const auto xml = getXmlFromBinary(data, size);
-    if (xml != nullptr && xml->hasTagName(params.state.getType()))
-        params.replaceState(juce::ValueTree::fromXml(*xml));
+    if (xml == nullptr || !xml->hasTagName(params.state.getType()))
+        return;
+    auto song = juce::ValueTree::fromXml(*xml);
+    // A song from an earlier version says nothing about the newer settings. They go back to where they start.
+    for (auto* parameter : getParameters()) {
+        const auto& known = dynamic_cast<const juce::RangedAudioParameter&>(*parameter);
+        if (!song.getChildWithProperty("id", known.paramID).isValid())
+            song.appendChild({"PARAM", {{"id", known.paramID}, {"value", known.convertFrom0to1(known.getDefaultValue())}}},
+                             nullptr);
+    }
+    params.replaceState(song);
 }
 
 juce::AudioProcessorEditor* RackProcessor::createEditor() { return new RackEditor(*this); }

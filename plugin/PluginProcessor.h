@@ -5,6 +5,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <array>
 #include <atomic>
 #include <vector>
 
@@ -52,8 +53,13 @@ private:
 
     void play(juce::AudioBuffer<float>& audio, bool bypassed) noexcept;
     void processChunk(juce::AudioBuffer<float>& audio, int start, int count) noexcept;
+    using Setting = const std::atomic<float>*;
+    template <typename... Ids>
+    std::array<Setting, sizeof...(Ids)> settings(Ids... ids) const {
+        return {params.getRawParameterValue(ids)...};
+    }
     unit::Knobs knobs() const noexcept;
-    float setting(const std::atomic<float>* value) const noexcept { return value->load(std::memory_order_relaxed); }
+    float setting(Setting value) const noexcept { return value->load(std::memory_order_relaxed); }
     float inputGain() const noexcept;
     float masterGain() const noexcept;
 
@@ -69,5 +75,11 @@ private:
     std::atomic<float> peakDb{-100.0f};
     double fallPerSample = 0.0;
 
-    std::atomic<float>*power, *inputSocket, *inputLevel, *odOn, *odTone, *odDrive, *odTurbo, *masterVolume;
+    Setting power, inputSocket, inputLevel, masterVolume;
+    std::array<Setting, 5> filter;      // on, SENS, CUTOFF, Q, UP
+    std::array<Setting, 3> compressor;  // on, ATTACK, SUSTAIN
+    std::array<Setting, 4> overdrive;   // on, TONE, DRIVE, TURBO
+    std::array<Setting, 3> distortion;  // on, TONE, DIST
+    std::array<Setting, 4> phaser;      // on, RATE, DEPTH, RESONANCE
+    std::array<Setting, 5> equalizer;   // on, HI, MID, LO, OUT LEVEL
 };
