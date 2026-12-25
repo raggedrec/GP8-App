@@ -4,23 +4,23 @@ The plan did not settle these, or turned out wrong. Any of them can be changed. 
 
 ## The computer load
 
-**All eight effects take about 37% of a core. The design's goal is 25%.** The six analog effects had already used that up. Nothing comes near 100%, where the sound would break up, and factory sounds take 16 to 22%. The plan expected 34%.
+**All eight effects take about 30% of a core on the studio Mac, and 37% on the build machine. The design's goal is 25%.** The six analog effects had already used most of that up. Nothing comes near 100%, where the sound would break up, and on the Mac factory sounds take 6 to 18%. The plan expected 34%.
 
-| | Build machine |
-|---|---|
-| Every effect off | 4.1 / 4.8 |
-| Digital Delay alone | 7.2 / 9.5 |
-| Digital Chorus alone | 8.1 / 11.9 |
-| Factory sound A-1-1, clean | 15.7 / 17.8 |
-| Factory sound A-1-4, phased | 17.5 / 22.9 |
-| Factory sound A-1-5, lead | 21.9 / 25.8 |
-| The first six on, Turbo OFF | 28.5 / 37.0 |
-| All eight, Turbo ON | 36.2 / 43.8 |
-| All eight, Turbo OFF | 37.3 / 45.1 |
-| All eight, INPUT LEVEL +24 | 37.3 / 44.3 |
-| All eight, silence after playing | 28.3 / 38.3 |
+| | Build machine | Studio Mac (Apple M1) |
+|---|---|---|
+| Every effect off | 4.1 / 4.8 | 3.5 / 3.8 |
+| Digital Delay alone | 7.2 / 9.5 | 6.2 / 6.8 |
+| Digital Chorus alone | 8.1 / 11.9 | 6.6 / 7.9 |
+| Factory sound A-1-1, clean | 15.7 / 17.8 | 12.9 / 14.9 |
+| Factory sound A-1-4, phased | 17.5 / 22.9 | 13.7 / 16.6 |
+| Factory sound A-1-5, lead | 21.9 / 25.8 | 18.2 / 21.4 |
+| The first six on, Turbo OFF | 28.5 / 37.0 | 22.8 / 30.1 |
+| All eight, Turbo ON | 36.2 / 43.8 | 28.8 / 35.3 |
+| All eight, Turbo OFF | 37.3 / 45.1 | 29.7 / 36.2 |
+| All eight, INPUT LEVEL +24 | 37.3 / 44.3 | 29.7 / 35.3 |
+| All eight, silence after playing | 28.3 / 38.3 | 22.3 / 30.5 |
 
-Percent of one core, 48 kHz, 128 samples, strumming hard. Average / slowest moment. The build machine's figures are the lowest of four runs. In other runs it was up to 1.7 times slower for minutes at a time, every effect alike, because it shares its processor with other machines.
+Percent of one core, 48 kHz, 128 samples, strumming hard. Average / slowest moment. The Mac's figures are one run on 25 December 2026, while it was busy with other work, so they may read a little high. The build machine's figures are the lowest of four runs. In other runs it was up to 1.7 times slower for minutes at a time, every effect alike, because it shares its processor with other machines.
 
 If it gets tight, the next thing to try is running the simple circuits several at a time. That is a job of its own and does not change the sound.
 
