@@ -11,9 +11,10 @@
 #include <atomic>
 #include <vector>
 
-class RackProcessor : public juce::AudioProcessor {
+class RackProcessor : public juce::AudioProcessor, private juce::Timer {
 public:
     RackProcessor();
+    ~RackProcessor() override { stopTimer(); }
 
     juce::AudioProcessorValueTreeState params;
 
@@ -22,18 +23,31 @@ public:
 
     int slot() const noexcept { return slotNow.load(); }
     Patch current() const;  // what you hear now, edits included
-    void loadPatch(int slot);  // drops edits. On the message thread
+    void loadPatch(int slot);  // drops edits and ends a mute. On the message thread
     juce::Result writePatch(int slot) { return bank.write(slot, current()); }  // changes nothing you hear
     void rename(const std::string& name);
     void setPedal(int pedal);  // 1 to 27, or 0 for none
     int loads() const noexcept { return loadsDone.load(); }  // counts up with every patch or song loaded
     PatchBank& patches() noexcept { return bank; }
 
+    struct Midi {
+        int channel = 1;
+        bool omni = true;  // every channel counts
+        int expression = 16, mute = 80;  // the numbers of the pedals' controllers
+        bool operator==(const Midi&) const = default;
+    };
+    static constexpr int kControllers = 120;  // MIDI has 128, but the last 8 are messages of another kind
+    Midi midi() const noexcept { return {midiChannel, omni, expression, mutePedal}; }
+    void setMidi(Midi midi) noexcept;
+    int takeController() noexcept { return lastController.exchange(-1); }  // the last that moved, once, or -1
+    bool muted() const noexcept { return mutedNow; }
+    void followMidi();  // moves the settings to where the pedals are. 60 times a second, on the message thread
+
     void prepareToPlay(double sampleRate, int maxBlock) override;
     void releaseResources() override {}
     void reset() override { startAfresh.store(true, std::memory_order_relaxed); }  // from any thread
-    void processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer&) override;
-    void processBlockBypassed(juce::AudioBuffer<float>& audio, juce::MidiBuffer&) override;
+    void processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi) override;
+    void processBlockBypassed(juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi) override;
     using juce::AudioProcessor::processBlock;
     using juce::AudioProcessor::processBlockBypassed;
     bool isBusesLayoutSupported(const BusesLayout& layout) const override;
@@ -45,7 +59,7 @@ public:
     bool hasEditor() const override { return true; }
 
     const juce::String getName() const override;
-    bool acceptsMidi() const override { return false; }
+    bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override;
     int getNumPrograms() override { return kPatches; }
@@ -64,7 +78,12 @@ private:
         float next(float in) noexcept;
     };
 
-    void play(juce::AudioBuffer<float>& audio, bool bypassed) noexcept;
+    void timerCallback() override { followMidi(); }
+    void load(int slot);
+    void forgetMidi() noexcept;
+    void play(juce::AudioBuffer<float>& audio, const juce::MidiBuffer& midi, bool bypassed) noexcept;
+    void playUntilMessage(juce::AudioBuffer<float>& audio, int start, int count, bool bypassed) noexcept;
+    void hear(const juce::MidiMessageMetadata& message) noexcept;
     void processChunk(juce::AudioBuffer<float>& audio, int start, int count) noexcept;
     using Setting = const std::atomic<float>*;
     unit::Knobs knobs() const noexcept;
@@ -89,6 +108,7 @@ private:
     juce::SmoothedValue<float> level;
     juce::SmoothedValue<float> powerFade;   // 1 is the rack, 0 is the guitar as it came
     juce::SmoothedValue<float> socketFade;  // 0 is input 1, 1 is input 2
+    juce::SmoothedValue<float> muteFade;    // 0 is silence, from the mute pedal
     juce::SmoothedValue<float> sidesFade;   // 1 keeps left and right apart, for a host's own bypass
     std::atomic<float> peakDb{-100.0f};
     double fallPerSample = 0.0;
@@ -100,6 +120,10 @@ private:
     PatchBank bank;
     std::atomic<int> loading{0}, loadsDone{0};
     std::atomic<int> slotNow{0}, pedalNow{0};
+    std::atomic<int> midiChannel{1}, expression{16}, mutePedal{80};
+    std::atomic<bool> omni{true}, mutedNow{false};
+    // From the audio thread to followMidi(). -1 is none.
+    std::atomic<int> wantedSlot{-1}, pedalPosition{-1}, lastController{-1};
     juce::CriticalSection nameLock;  // hosts may save a song from any thread
     std::string nameNow;
 };

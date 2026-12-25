@@ -34,35 +34,53 @@ juce::AudioProcessor::BusesLayout layout(int in, int out) {
 struct Host {
     juce::ScopedJuceInitialiser_GUI juce;
     RackProcessor rack;
-    int inputs, outputs, position = 0;
+    int inputs, outputs, size, position = 0;
     int socket = 0;         // the input that the guitar is on: left or right
     bool bypassed = false;  // by the host's own button
 
-    explicit Host(int ins = 1, int outs = 2) : inputs(ins), outputs(outs) {
+    explicit Host(int ins = 1, int outs = 2, int blockSize = kBlock) : inputs(ins), outputs(outs), size(blockSize) {
         for (auto* setting : rack.getParameters())  // not on a patch
             setting->setValueNotifyingHost(setting->getDefaultValue());
         REQUIRE(rack.setBusesLayout(layout(ins, outs)));
-        rack.prepareToPlay(kRate, kBlock);
+        rack.prepareToPlay(kRate, size);
     }
 
-    // Plays signal(sample number) into one input and returns every output channel.
+    // Plays signal(sample number) into one input and returns every output channel. "messages" adds a block's MIDI, given the
+    // number of the block's first sample.
     template <typename Signal>
-    std::vector<std::vector<double>> play(double seconds, Signal&& signal) {
+    std::vector<std::vector<double>> play(double seconds, Signal&& signal,
+                                          const std::function<void(juce::MidiBuffer&, int)>& messages = {}) {
         std::vector<std::vector<double>> out(static_cast<size_t>(outputs));
-        juce::AudioBuffer<float> audio(std::max(inputs, outputs), kBlock);
-        juce::MidiBuffer midi;
-        for (int block = 0; block < static_cast<int>(seconds * kRate) / kBlock; ++block) {
+        juce::AudioBuffer<float> audio(std::max(inputs, outputs), size);
+        for (int block = 0; block < static_cast<int>(seconds * kRate) / size; ++block) {
+            juce::MidiBuffer midi;
+            if (messages)
+                messages(midi, position);
             audio.clear();
-            for (int i = 0; i < kBlock; ++i)
+            for (int i = 0; i < size; ++i)
                 audio.setSample(socket, i, static_cast<float>(signal(position++)));
             bypassed ? rack.processBlockBypassed(audio, midi) : rack.processBlock(audio, midi);
             for (int c = 0; c < outputs; ++c)
-                for (int i = 0; i < kBlock; ++i)
+                for (int i = 0; i < size; ++i)
                     out[static_cast<size_t>(c)].push_back(audio.getSample(c, i));
         }
         return out;
     }
+
+    // One silent block with these messages in it, and then the timer.
+    void send(std::initializer_list<juce::MidiMessage> messages) {
+        play(size / kRate * 1.01, [](int) { return 0.0; }, [&](juce::MidiBuffer& midi, int) {
+            for (int at = 5; const auto& message : messages)
+                midi.addEvent(message, at += 5);
+        });
+        rack.followMidi();
+    }
 };
+
+juce::MidiMessage program(int number, int channel = 1) { return juce::MidiMessage::programChange(channel, number); }
+juce::MidiMessage controller(int number, int value, int channel = 1) {
+    return juce::MidiMessage::controllerEvent(channel, number, value);
+}
 
 auto sine(double hz, double peak) {
     return [=](int i) { return peak * std::sin(2.0 * std::numbers::pi * std::fmod(hz * i / kRate, 1.0)); };
@@ -802,4 +820,216 @@ TEST_CASE("patches can be loaded while another thread plays", "[threads]") {
     CHECK(finite);
     CHECK(loudest > 0.01f);
     CHECK(loudest <= static_cast<float>(unit::kCeiling) + 1e-6f);
+}
+
+TEST_CASE("program changes 0 to 127 are A-1-1 to B-8-8") {
+    Host host;
+    CHECK(host.rack.acceptsMidi());
+    for (const bool powered : {true, false}) {
+        set(host.rack, "power", powered ? 1.0f : 0.0f);
+        for (const int number : {127, 0, 63, 64}) {
+            INFO(number);
+            host.send({program(number, 5)});
+            CHECK(host.rack.slot() == number);
+            CHECK(host.rack.current() == factoryPatches()[static_cast<size_t>(number)]);
+        }
+    }
+    host.rack.setMidi({1, false, 16, 80});
+    host.send({program(3, 5)});
+    CHECK(host.rack.slot() == 64);
+    host.send({program(3, 1)});
+    CHECK(host.rack.slot() == 3);
+    // The same patch again drops the edits, as on the rack.
+    set(host.rack, "cs_attack", 1);
+    host.send({program(3, 1)});
+    CHECK(host.rack.current() == factoryPatches()[3]);
+}
+
+TEST_CASE("the pedal moves the control the patch chose") {
+    struct Gestures : juce::AudioProcessorParameter::Listener {
+        int began = 0, ended = 0, moved = 0;
+        void parameterValueChanged(int, float) override { moved += began == ended + 1 ? 1 : 0; }
+        void parameterGestureChanged(int, bool starting) override { ++(starting ? began : ended); }
+    } gestures;
+    Host host;
+    host.send({program(29)});  // A-4-6, D.TIME
+    host.rack.params.getParameter("dd_time")->addListener(&gestures);
+    for (const auto& [position, wanted] : std::vector<std::pair<int, float>>{{0, 0.0f}, {64, 504.0f}, {127, 1000.0f}}) {
+        INFO(position);
+        host.send({controller(16, position)});
+        CHECK(get(host.rack, "dd_time") == Approx(wanted));
+    }
+    host.rack.params.getParameter("dd_time")->removeListener(&gestures);
+    CHECK(gestures.began == 3);  // so that a music program can record it
+    CHECK(gestures.ended == 3);
+    CHECK(gestures.moved == 3);
+    for (const int other : {17, 1, 7}) {
+        host.send({controller(other, 0)});
+        CHECK(get(host.rack, "dd_time") == Approx(1000.0f));
+    }
+    host.send({program(27), controller(16, 0)});  // A-4-4, the volume
+    CHECK(get(host.rack, "master_volume") == 0.0f);
+
+    host.rack.loadPatch(32);
+    for (const auto& [pedal, id] : std::vector<std::pair<int, const char*>>{{4, "df_up"}, {9, "od_turbo"}}) {
+        host.rack.setPedal(pedal);
+        for (const int position : {63, 64, 63}) {
+            INFO(id << " " << position);
+            host.send({controller(16, position)});
+            CHECK(get(host.rack, id) == (position == 64 ? 1.0f : 0.0f));
+        }
+    }
+    host.rack.setMidi({1, true, 11, 80});
+    host.rack.setPedal(1);
+    host.send({controller(16, 99)});
+    CHECK(get(host.rack, "df_sens") != 78.0f);
+    host.send({controller(11, 99)});
+    CHECK(get(host.rack, "df_sens") == Approx(78.0f));
+
+    host.rack.loadPatch(0);  // A-1-1, none
+    host.send({controller(11, 99)});
+    CHECK(host.rack.current() == factoryPatches()[0]);
+    host.rack.setPedal(1);  // a position from before does not count
+    host.send({});
+    CHECK(get(host.rack, "df_sens") == 50.0f);
+}
+
+TEST_CASE("a pedal sweep sounds the same at any buffer size") {
+    const auto play = [](int size, bool moving) {
+        Host host(1, 2, size);
+        host.rack.loadPatch(24);  // A-4-1, the filter's CUTOFF FREQ
+        host.rack.prepareToPlay(kRate, size);
+        return host.play(1.1, sine(220, 0.05), [=](juce::MidiBuffer& midi, int from) {
+            for (int position = 0; moving && position < 128; ++position)
+                if (const int at = 4801 + position * 375 - from; at >= 0 && at < size)
+                    midi.addEvent(controller(16, position), at);
+        });
+    };
+    const auto small = play(32, true), large = play(1024, true), still = play(1024, false);
+    double worst = 0.0, moved = 0.0;
+    for (size_t c = 0; c < 2; ++c)
+        for (size_t i = 0; i < large[c].size(); ++i) {
+            worst = std::max(worst, std::abs(small[c][i] - large[c][i]));
+            moved = std::max(moved, std::abs(still[c][i] - large[c][i]));
+        }
+    CAPTURE(moved);
+    CHECK(worst < 1e-3);
+    CHECK(worst < 0.01 * moved);  // the sweep is heard, and heard the same
+}
+
+TEST_CASE("the last thing moved wins") {
+    Host host;
+    host.rack.loadPatch(29);
+    host.send({controller(16, 64)});
+    REQUIRE(get(host.rack, "dd_time") == Approx(504.0f));
+    set(host.rack, "dd_time", 300);
+    for (int block = 0; block < 10; ++block)
+        host.send({});
+    CHECK(get(host.rack, "dd_time") == Approx(300.0f));
+}
+
+TEST_CASE("a pedal moved right after a program change moves the new patch") {
+    Host host, untouched;
+    host.send({program(29), controller(16, 127)});
+    CHECK(host.rack.slot() == 29);
+    CHECK(get(host.rack, "dd_time") == Approx(1000.0f));
+    host.send({controller(16, 0), program(29)});  // moved before it: forgotten
+    CHECK(host.rack.current() == factoryPatches()[29]);
+
+    // Until the timer has loaded the new patch, the pedal leaves the old one alone.
+    const auto note = sine(220, 0.05);
+    for (auto* each : {&host, &untouched}) {
+        each->rack.loadPatch(27);  // the volume
+        each->rack.prepareToPlay(kRate, kBlock);
+        each->position = 0;
+        each->play(0.2, note);
+    }
+    const auto playing = host.play(0.05, note, [](juce::MidiBuffer& midi, int) {
+        midi.addEvent(program(29), 3);
+        midi.addEvent(controller(16, 0), 4);
+    });
+    CHECK(playing == untouched.play(0.05, note));
+}
+
+TEST_CASE("the mute pedal silences both outputs without a click") {
+    const auto note = sine(200, 0.1);
+    const auto silence = [](const std::vector<std::vector<double>>& out) { return rms(out[0]) < 1e-9 && rms(out[1]) < 1e-9; };
+    const auto pedal = [](int value) {
+        return [value, sent = false](juce::MidiBuffer& midi, int) mutable {
+            if (!std::exchange(sent, true))
+                midi.addEvent(controller(80, value), 17);
+        };
+    };
+    Host host;
+    const auto before = host.play(0.5, note);
+    CHECK_FALSE(host.rack.muted());
+    const auto falling = host.play(0.1, note, pedal(64));
+    CHECK(host.rack.muted());
+    CHECK(silence(host.play(0.1, note)));
+    const auto rising = host.play(0.1, note, pedal(63));
+    CHECK_FALSE(host.rack.muted());
+    for (size_t c = 0; c < 2; ++c) {
+        const double own = largestStep(before[c]);
+        CHECK(largestStep(falling[c]) <= 1.5 * own);
+        CHECK(largestStep(rising[c]) <= 1.5 * own);
+        CHECK(rms(std::vector<double>(rising[c].end() - 2400, rising[c].end())) > 0.01);
+    }
+    // Another patch ends it, from the panel or by pedal.
+    host.play(0.1, note, pedal(127));
+    REQUIRE(host.rack.muted());
+    host.rack.loadPatch(3);
+    CHECK_FALSE(host.rack.muted());
+    host.play(0.1, note, pedal(127));
+    REQUIRE(host.rack.muted());
+    host.send({program(4)});
+    CHECK_FALSE(host.rack.muted());
+    CHECK_FALSE(silence(host.play(0.1, note)));
+    // A pedal pressed after the change counts.
+    host.send({program(5), controller(80, 127)});
+    CHECK(host.rack.slot() == 5);
+    CHECK(host.rack.muted());
+    // It is the rack that is silent. A guitar that goes round it still sounds.
+    host.play(0.1, note);
+    host.bypassed = true;
+    host.play(0.1, note);
+    CHECK_FALSE(silence(host.play(0.1, note)));
+    host.bypassed = false;
+    host.play(0.1, note);
+    CHECK(silence(host.play(0.1, note)));
+    set(host.rack, "power", 0);
+    host.play(0.1, note);
+    CHECK_FALSE(silence(host.play(0.1, note)));
+}
+
+TEST_CASE("tells which controller moved last, once") {
+    Host host;
+    CHECK(host.rack.takeController() == -1);
+    host.send({controller(11, 3), controller(64, 9)});
+    CHECK(host.rack.takeController() == 64);
+    CHECK(host.rack.takeController() == -1);
+    host.send({controller(123, 0)});  // "all notes off", which no pedal sends
+    CHECK(host.rack.takeController() == -1);
+    host.rack.setMidi({2, false, 16, 80});
+    host.send({controller(11, 3)});
+    CHECK(host.rack.takeController() == -1);
+}
+
+TEST_CASE("the song remembers the MIDI settings") {
+    Host host, reopened;
+    CHECK(host.rack.midi() == RackProcessor::Midi{1, true, 16, 80});
+    const auto older = save(host.rack);
+    const RackProcessor::Midi own{5, false, 11, 64};
+    host.rack.setMidi(own);
+    host.rack.loadPatch(7);
+    open(reopened.rack, save(host.rack));
+    CHECK(reopened.rack.midi() == own);
+    open(reopened.rack, older);
+    CHECK(reopened.rack.midi() == RackProcessor::Midi{});
+    for (const char* text : {"<RackEight/>", R"(<RackEight channel="17" omni="7" expression="120" mute_pedal="-1"/>)"}) {
+        juce::MemoryBlock saved;
+        juce::AudioProcessor::copyXmlToBinary(*juce::parseXML(text), saved);
+        reopened.rack.setMidi(own);
+        open(reopened.rack, saved);
+        CHECK(reopened.rack.midi() == RackProcessor::Midi{});
+    }
 }

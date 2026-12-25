@@ -9,7 +9,7 @@
 
 namespace {
 
-constexpr double kFadeSeconds = 0.010;   // POWER, INPUT and a host's own bypass
+constexpr double kFadeSeconds = 0.010;   // POWER, INPUT, the mute pedal and a host's own bypass
 constexpr double kGlideSeconds = 0.020;  // INPUT LEVEL
 constexpr float kMeterFloorDb = -100.0f;
 constexpr double kMeterFallDbPerSecond = 20.0;
@@ -68,6 +68,10 @@ std::array<const std::atomic<float>*, count> settings(const juce::AudioProcessor
     return all;
 }
 
+float atPedal(const Control& control, int position) {
+    return std::round(control.least + (control.most - control.least) * static_cast<float>(position) / 127.0f);
+}
+
 }  // namespace
 
 RackProcessor::RackProcessor()
@@ -81,6 +85,7 @@ RackProcessor::RackProcessor()
       effectOn(settings<8>(params, [](size_t i) { return kEffects[i].on; })),
       values(settings<27>(params, [](size_t i) { return kControls[i].id; })) {
     loadPatch(0);
+    startTimerHz(60);
 }
 
 const juce::String RackProcessor::getName() const { return branding::kProductName; }
@@ -98,6 +103,12 @@ unit::Knobs RackProcessor::knobs() const noexcept {
         on[i] = setting(effectOn[i]) > 0.5f;
     for (size_t i = 0; i < at.size(); ++i)
         at[i] = setting(values[i]);
+    // Heard at once, and in the middle of a block. The setting itself follows in followMidi(). A pedal that moved after a
+    // program change is for the patch that has still to load.
+    if (const int position = pedalPosition, pedal = pedalNow; position >= 0 && pedal > 0 && wantedSlot < 0) {
+        const auto moved = static_cast<size_t>(pedal - 1);
+        at[moved] = atPedal(kControls[moved], position);
+    }
     auto k = knobsFor(on, at);
     k.socket = setting(outputSocket) > 0.5f ? unit::Socket::lineOut : unit::Socket::output;
     return k;
@@ -141,7 +152,7 @@ void RackProcessor::prepareToPlay(double sampleRate, int maxBlock) {
         w.assign(static_cast<size_t>(block), 0.0f);
 
     level.reset(sampleRate, kGlideSeconds);
-    for (auto* fade : {&powerFade, &socketFade, &sidesFade})
+    for (auto* fade : {&powerFade, &socketFade, &muteFade, &sidesFade})
         fade->reset(sampleRate, kFadeSeconds);
     jump = true;
     knobsNow = knobs();
@@ -149,12 +160,14 @@ void RackProcessor::prepareToPlay(double sampleRate, int maxBlock) {
     peakDb.store(kMeterFloorDb, std::memory_order_relaxed);
 }
 
-void RackProcessor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer&) { play(audio, false); }
+void RackProcessor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi) { play(audio, midi, false); }
 
 // A host's own bypass button: both channels as they came, but as late as the rack would make them.
-void RackProcessor::processBlockBypassed(juce::AudioBuffer<float>& audio, juce::MidiBuffer&) { play(audio, true); }
+void RackProcessor::processBlockBypassed(juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi) {
+    play(audio, midi, true);
+}
 
-void RackProcessor::play(juce::AudioBuffer<float>& audio, bool bypassed) noexcept {
+void RackProcessor::play(juce::AudioBuffer<float>& audio, const juce::MidiBuffer& midi, bool bypassed) noexcept {
     const juce::ScopedNoDenormals noDenormals;
     if (wet[0].empty()) {  // not prepared
         audio.clear();
@@ -165,12 +178,45 @@ void RackProcessor::play(juce::AudioBuffer<float>& audio, bool bypassed) noexcep
         for (auto& d : delay)
             d.clear();
     }
+    int at = 0;
+    for (const auto message : midi) {
+        const int next = juce::jlimit(at, audio.getNumSamples(), message.samplePosition);
+        playUntilMessage(audio, at, next - at, bypassed);
+        hear(message);
+        at = next;
+    }
+    playUntilMessage(audio, at, audio.getNumSamples() - at, bypassed);
+}
+
+void RackProcessor::hear(const juce::MidiMessageMetadata& message) noexcept {
+    const auto* bytes = message.data;
+    if (message.numBytes < 2 || !(omni || (bytes[0] & 0x0F) + 1 == midiChannel))
+        return;
+    const int kind = bytes[0] & 0xF0, number = bytes[1] & 0x7F;
+    if (kind == 0xC0) {
+        pedalPosition = -1;
+        mutedNow = false;
+        wantedSlot = number;
+    } else if (kind == 0xB0 && message.numBytes > 2 && number < kControllers) {
+        const int position = bytes[2] & 0x7F;
+        lastController = number;
+        if (number == expression)
+            pedalPosition = position;
+        if (number == mutePedal)
+            mutedNow = position >= 64;
+    }
+}
+
+void RackProcessor::playUntilMessage(juce::AudioBuffer<float>& audio, int start, int count, bool bypassed) noexcept {
+    if (count == 0)
+        return;
     const auto turnTo = [this](juce::SmoothedValue<float>& knob, float value) {
         jump ? knob.setCurrentAndTargetValue(value) : knob.setTargetValue(value);
     };
     turnTo(level, inputGain());
     turnTo(powerFade, setting(power) > 0.5f && !bypassed ? 1.0f : 0.0f);
     turnTo(socketFade, setting(inputSocket) > 0.5f ? 1.0f : 0.0f);
+    turnTo(muteFade, mutedNow ? 0.0f : 1.0f);
     turnTo(sidesFade, bypassed ? 1.0f : 0.0f);
     jump = false;
     const int loadsBefore = loadsDone.load();
@@ -178,8 +224,8 @@ void RackProcessor::play(juce::AudioBuffer<float>& audio, bool bypassed) noexcep
         knobsNow = wanted;
     rack.setKnobs(knobsNow);
     const int chunk = static_cast<int>(wet[0].size());
-    for (int start = 0; start < audio.getNumSamples(); start += chunk)
-        processChunk(audio, start, std::min(chunk, audio.getNumSamples() - start));
+    for (int done = 0; done < count; done += chunk)
+        processChunk(audio, start + done, std::min(chunk, count - done));
 }
 
 void RackProcessor::processChunk(juce::AudioBuffer<float>& audio, int start, int count) noexcept {
@@ -218,11 +264,11 @@ void RackProcessor::processChunk(juce::AudioBuffer<float>& audio, int start, int
     // With only one jack used, the rack joins both sides in it, half of each.
     const bool mono = getTotalNumOutputChannels() < 2;
     for (size_t i = 0; i < samples; ++i) {
-        const float on = powerFade.getNextValue();
+        const float on = powerFade.getNextValue(), loud = muteFade.getNextValue();
         const float half = 0.5f * (wet[0][i] + wet[1][i]);
         for (size_t c = 0; c < 2; ++c) {
             const float volts = mono ? half : wet[c][i];
-            const float rackOut = audible ? juce::jlimit(-ceiling, ceiling, volts / toVolts) : 0.0f;
+            const float rackOut = audible ? loud * juce::jlimit(-ceiling, ceiling, volts / toVolts) : 0.0f;
             dry[c][i] += on * (rackOut - dry[c][i]);
         }
     }
@@ -243,6 +289,18 @@ Patch RackProcessor::current() const {
 }
 
 void RackProcessor::loadPatch(int slot) {
+    forgetMidi();
+    load(slot);
+}
+
+// What the pedals did before a patch or a song was chosen here does not count.
+void RackProcessor::forgetMidi() noexcept {
+    wantedSlot = -1;
+    pedalPosition = -1;
+    mutedNow = false;
+}
+
+void RackProcessor::load(int slot) {
     const auto patch = bank.read(slot);
     {
         const Loading guard(*this);
@@ -259,6 +317,32 @@ void RackProcessor::loadPatch(int slot) {
         rename(patch.name);
     }
     updateHostDisplay(ChangeDetails().withProgramChanged(true));
+}
+
+// What the pedals do while this runs stays for the next time.
+void RackProcessor::followMidi() {
+    if (int wanted = wantedSlot; wanted >= 0) {
+        load(wanted);
+        wantedSlot.compare_exchange_strong(wanted, -1);
+    }
+    int position = pedalPosition;
+    if (position < 0 || wantedSlot >= 0)
+        return;
+    if (const int pedal = pedalNow; pedal > 0) {
+        const auto& control = kControls[static_cast<size_t>(pedal - 1)];
+        auto* parameter = params.getParameter(control.id);
+        parameter->beginChangeGesture();
+        parameter->setValueNotifyingHost(parameter->convertTo0to1(atPedal(control, position)));
+        parameter->endChangeGesture();
+    }
+    pedalPosition.compare_exchange_strong(position, -1);
+}
+
+void RackProcessor::setMidi(Midi midi) noexcept {
+    midiChannel = midi.channel;
+    omni = midi.omni;
+    expression = midi.expression;
+    mutePedal = midi.mute;
 }
 
 void RackProcessor::rename(const std::string& name) {
@@ -290,6 +374,10 @@ void RackProcessor::getStateInformation(juce::MemoryBlock& out) {
     song.setProperty("slot", slot(), nullptr);
     song.setProperty("name", juce::String(patch.name), nullptr);
     song.setProperty("pedal", patch.pedal, nullptr);
+    song.setProperty("channel", midiChannel.load(), nullptr);
+    song.setProperty("omni", omni ? 1 : 0, nullptr);
+    song.setProperty("expression", expression.load(), nullptr);
+    song.setProperty("mute_pedal", mutePedal.load(), nullptr);
     if (const auto xml = song.createXml())
         copyXmlToBinary(*xml, out);
 }
@@ -308,12 +396,21 @@ void RackProcessor::setStateInformation(const void* data, int size) {
             song.appendChild({"PARAM", {{"id", known.paramID}, {"value", known.convertFrom0to1(known.getDefaultValue())}}},
                              nullptr);
     }
+    forgetMidi();
     const Loading guard(*this);
     params.replaceState(song);
     const int slot = song["slot"];
     slotNow = juce::isPositiveAndBelow(slot, kPatches) ? slot : 0;
     setPedal(song["pedal"]);
     rename(song.getProperty("name", "No Name").toString().toStdString());
+    const auto known = [&song](const char* name, int least, int most, int otherwise) {
+        const int value = song.getProperty(name, otherwise);
+        return value >= least && value <= most ? value : otherwise;
+    };
+    const Midi usual;
+    setMidi({known("channel", 1, 16, usual.channel), known("omni", 0, 1, usual.omni) != 0,
+             known("expression", 0, kControllers - 1, usual.expression),
+             known("mute_pedal", 0, kControllers - 1, usual.mute)});
 }
 
 juce::AudioProcessorEditor* RackProcessor::createEditor() { return new RackEditor(*this); }

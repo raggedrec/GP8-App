@@ -105,6 +105,7 @@ if(BUILD_PLUGIN)
         PLUGIN_MANUFACTURER_CODE ${BRAND_ManufacturerCode}
         PLUGIN_CODE ${BRAND_PluginCode}
         FORMATS Standalone VST3 AU
+        NEEDS_MIDI_INPUT TRUE
         VST3_CATEGORIES Fx Distortion
         AU_MAIN_TYPE kAudioUnitType_Effect
         MICROPHONE_PERMISSION_ENABLED TRUE
