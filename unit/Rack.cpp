@@ -12,7 +12,7 @@ constexpr float kMostInputVolts = 10.0f;  // far beyond any guitar
 
 }  // namespace
 
-Rack::Rack() : inputAmp(circuits::kInputAmp), send(circuits::kSend), returnAmp(circuits::kReturn), chorusBuffer(circuits::kChorusBuffer), chorusMix(circuits::kChorusMix) {}
+Rack::Rack() : inputAmp(circuits::kInputAmp), send(circuits::kSend), returnAmp(circuits::kReturn) {}
 
 void Rack::Doubler::prepare(bool doubles, int channels, int maxBlock) {
     factor = doubles ? 2 : 1;
@@ -42,9 +42,7 @@ void Rack::prepare(double sampleRate, int maxBlock) {
     phaser.prepare(full, knobUpdates);
     equalizer.prepare(half, knobUpdates);
     delay.prepare(half, knobUpdates);
-    chorusBuffer.prepare(half);
-    chorusMix.prepare(half);
-    chorusMix.set(chorusMix.param("wet"), 0.0);
+    chorus.prepare(half, knobUpdates);
     outputs.prepare(half, knobUpdates);
     filterSwitch.prepare(half, kFilterListenSeconds);
     compressorSwitch.prepare(half, kCompressorListenSeconds);
@@ -67,8 +65,8 @@ void Rack::reset() noexcept {
     phaser.restartSweep();
     equalizer.reset();
     delay.reset();
-    chorusBuffer.sleep();
-    chorusMix.sleep();
+    chorus.reset();
+    chorus.restartSweep();
     outputs.reset();
     for (auto* s : {&filterSwitch, &compressorSwitch, &overdriveSwitch, &distortionSwitch, &phaserSwitch, &equalizerSwitch})
         s->reset();
@@ -96,6 +94,7 @@ void Rack::setKnobs(const Knobs& knobs) noexcept {
     equalizerSwitch.setOn(knobs.equalizer.on, jump);
     equalizer.setKnobs(knobs.equalizer, jump);
     delay.setKnobs(knobs.delay, jump);
+    chorus.setKnobs(knobs.chorus, jump);
     outputs.setKnobs(knobs.masterVolume, knobs.socket, jump);
     jump = false;
 }
@@ -103,7 +102,7 @@ void Rack::setKnobs(const Knobs& knobs) noexcept {
 std::uint64_t Rack::unsolvedSamples() const noexcept {
     std::uint64_t total = inputAmp.unsolved() + send.unsolved() + returnAmp.unsolved() + filter.unsolved() +
                           compressor.unsolved() + overdrive.unsolved() + distortion.unsolved() + phaser.unsolved() +
-                          equalizer.unsolved() + delay.unsolved() + outputs.unsolved();
+                          equalizer.unsolved() + delay.unsolved() + chorus.unsolved() + outputs.unsolved();
     for (const auto* s : {&filterSwitch, &compressorSwitch, &overdriveSwitch, &distortionSwitch, &phaserSwitch, &equalizerSwitch})
         total += s->unsolved();
     return total;
@@ -165,6 +164,7 @@ void Rack::processChunk(float* left, float* right, int count) noexcept {
     const auto moveLastKnobs = [this] {
         equalizer.updateKnobs();
         delay.updateKnobs();
+        chorus.updateKnobs();
         outputs.updateKnobs();
     };
     double* otherSide = bothHalves.getChannelPointer(1);
@@ -172,8 +172,7 @@ void Rack::processChunk(float* left, float* right, int count) noexcept {
         v = send.next(equalizerSwitch.next(v, equalizer));
         if (wanted.socket == Socket::send)
             return *otherSide++ = v;
-        v = chorusMix.next(chorusBuffer.next(delay.next(returnAmp.next(v))));
-        const auto out = outputs.next({v, v});
+        const auto out = outputs.next(chorus.next(delay.next(returnAmp.next(v))));
         *otherSide++ = out.right;
         return out.left;
     });

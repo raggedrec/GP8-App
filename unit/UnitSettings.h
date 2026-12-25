@@ -45,6 +45,16 @@ inline constexpr double kDelayHz = 31250.0;            // Derived: 32,768 words 
 inline constexpr int kDelayWords = 32768;              // Derived: half of each memory chip, page 10
 inline constexpr double kDelayMuteSeconds = 0.033;     // Derived: IC8 with 47K and 1 uF, page 10
 
+// The digital chorus (MB654119). Boss's RCE-10 has the same chip on the same clock.
+inline constexpr double kChorusHz = 50000.0;           // Published
+inline constexpr double kChorusSlowestHz = 0.1;        // Published for the RCE-10, and the next three
+inline constexpr double kChorusFastestHz = 14.0;
+inline constexpr double kChorusLeastMs = 0.5;
+inline constexpr double kChorusMostMs = 35.0;
+inline constexpr double kChorusDepthMs = 5.0;          // Guess: how far DEPTH 100 moves the sound, from end to end
+inline constexpr double kChorusGlideSeconds = 0.030;   // Our choice: PRE DELAY and DEPTH would click if they jumped
+inline constexpr double kChorusFeedbackTrimOhms = 7.2e3;  // Fitted: trimmer VR10, just before it howls, page 9
+
 // How fast knobs and switches act.
 inline constexpr double kToneKnobSeconds = 0.0221;     // Derived: 4.7K x 4.7 uF, page 10
 inline constexpr double kDriveKnobSeconds = 0.0074;    // Derived: the same, loaded by R314 and R317, page 12

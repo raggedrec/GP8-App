@@ -210,3 +210,23 @@ TEST_CASE("matches ngspice: delay") {
         }
     }
 }
+
+TEST_CASE("matches ngspice: chorus") {
+    size_t count = 0;
+    for (const auto* set : {"left, E.LEVEL 50", "left, E.LEVEL 70", "left, E.LEVEL 100", "right, E.LEVEL 70"}) {
+        INFO(set);
+        for (const auto& row : rowsOf("chorus", set)) {
+            ++count;
+            const bool left = row.at("side") == "left";
+            unit::Chorus chorus;
+            chorus.prepare(96000.0, 3000.0);
+            chorus.reset();
+            chorus.setKnobs({true, 0, 0, std::stod(row.at("level")), 0, 0}, true);
+            compareWet(row, unit::kChorusHz, [&](double volts) {
+                chorus.next(volts);
+                return left ? chorus.wetVolts().left : chorus.wetVolts().right;
+            });
+        }
+    }
+    CHECK(count == 66);
+}

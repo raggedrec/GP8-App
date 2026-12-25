@@ -52,7 +52,7 @@ target_link_libraries(circuit_code PUBLIC engine PRIVATE rack_warnings)
 set_target_properties(circuit_code PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # JUCE's modules have to be compiled into each program that uses them, so "unit" is a list of sources, not a library.
-set(UNIT_SOURCES unit/Compressor.cpp unit/Controls.cpp unit/Converter.cpp unit/Delay.cpp unit/Distortion.cpp unit/Effect.cpp
+set(UNIT_SOURCES unit/Chorus.cpp unit/Compressor.cpp unit/Controls.cpp unit/Converter.cpp unit/Delay.cpp unit/Distortion.cpp unit/Effect.cpp
     unit/Equalizer.cpp unit/ExactFilter.cpp unit/Filter.cpp unit/Outputs.cpp unit/Overdrive.cpp unit/Phaser.cpp unit/PhaserSweep.cpp unit/Rack.cpp unit/ToneChip.cpp)
 list(TRANSFORM UNIT_SOURCES PREPEND ${CMAKE_SOURCE_DIR}/)
 get_target_property(OUR_WARNINGS rack_warnings INTERFACE_COMPILE_OPTIONS)
@@ -74,7 +74,7 @@ if(BUILD_TESTING)
     include(Catch)
     catch_discover_tests(engine_tests)
 
-    set(UNIT_TESTS tests/ControlsTests.cpp tests/ConverterTests.cpp tests/DelayTests.cpp tests/EffectTests.cpp tests/PlayingTests.cpp tests/ReferenceTests.cpp
+    set(UNIT_TESTS tests/ControlsTests.cpp tests/ConverterTests.cpp tests/ChorusTests.cpp tests/DelayTests.cpp tests/EffectTests.cpp tests/PlayingTests.cpp tests/ReferenceTests.cpp
         tests/RolandTests.cpp)
     set_source_files_properties(${UNIT_TESTS} PROPERTIES COMPILE_OPTIONS "${OUR_WARNINGS}")
     add_executable(unit_tests ${UNIT_TESTS})

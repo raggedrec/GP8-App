@@ -57,19 +57,21 @@ public:
 
     void prepare(double rate) noexcept;
     void reset() noexcept;
-    double next(double dry, double feedback) noexcept;  // the voltage at the converter, one sample late
-    // What the converter reads at this moment ("when" from 0 to 1) of the sample before the last one. The voltage between
-    // two samples is on a smooth curve through the four around it.
-    int codeAt(double when) const noexcept;
+    // Takes the chip's tick in this sample, if there is one. What the chip read at that moment is known two samples later,
+    // and comes out then. Whoever keeps it has to count from the tick. The sound is then late by no more than in the rack.
+    std::optional<int> next(double dry, double feedback, std::optional<double> tick) noexcept;
     int restingCode() const noexcept { return toCode(restingVolts); }  // with no sound
     std::uint64_t unsolved() const noexcept { return squeeze.unsolved(); }
 
 private:
+    int codeAt(double when) const noexcept;
+
     SmoothFilter filter;
     Circuit squeeze;
     int gainParam, feedbackParam;
     NoiseGain gain;
-    std::array<double, 4> heard{};
+    std::array<double, 4> heard{};                 // at the converter, the last one a sample ago
+    std::array<std::optional<double>, 2> ticks{};  // of the last two samples
     double restingVolts = 2.5;
 };
 

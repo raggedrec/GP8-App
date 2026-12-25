@@ -137,6 +137,23 @@ DelayGains delayGains(double feedback, double level) {
     return {gains[0], gains[1]};
 }
 
+ChorusGains chorusGains(double feedback, double level) {
+    // E.LEVEL's line feeds pin 7 of both chips, so each pin sees it with twice the ohms.
+    auto shared = plainPin(level);
+    shared.ohms *= 2.0;
+    const auto first = toneChipGains<2>({plainPin(feedback), shared}, {82e3, 1.5e3});          // IC83
+    const auto second = toneChipGains<2>({shared, ControlPin{0.0, 1.0}}, {82e3, 1.5e3});  // IC82, whose other half rests
+    return {first[0], first[1], second[0]};
+}
+
+double chorusHz(double rate0to100) {
+    return kChorusSlowestHz * std::pow(kChorusFastestHz / kChorusSlowestHz, rate0to100 / 100.0);
+}
+double chorusDepthMs(double depth0to100) { return kChorusDepthMs * depth0to100 / 100.0; }
+double chorusPreDelayMs(double preDelay0to100) {
+    return kChorusLeastMs + (kChorusMostMs - kChorusLeastMs) * preDelay0to100 / 100.0;
+}
+
 double masterVolts(double master0to100) { return 5.0 * master0to100 / 100.0; }
 double masterGain(double volts) { return sweepGain(joined({{volts, 47e3 + 4.7e3}, {0.0, 12e3}}).volts); }  // R403, R401
 

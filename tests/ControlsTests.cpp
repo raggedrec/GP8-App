@@ -165,3 +165,14 @@ TEST_CASE("E.LEVEL and F.BACK follow the delay's chip") {
     CHECK(loud.level > 0.7);
     CHECK(delayGains(delayVolts(100), 0.0).feedback > delayGains(delayVolts(50), 0.0).feedback);
 }
+
+TEST_CASE("E.LEVEL and F.BACK follow the chorus's two chips") {
+    for (const double level : {0.0, 50.0, 100.0}) {
+        const auto gains = chorusGains(0.0, delayVolts(level));
+        CHECK(gains.left == Approx(gains.right).margin(0.01));
+    }
+    CHECK(chorusGains(delayVolts(100), 0.0).feedback > 0.7);
+    // F.BACK shares a chip with the left side, and takes a little of its level away.
+    CHECK(chorusGains(delayVolts(100), delayVolts(50)).left < chorusGains(0.0, delayVolts(50)).left - 0.01);
+    CHECK(chorusGains(0.0, delayVolts(100)).left < delayGains(0.0, delayVolts(100)).level);  // one line feeds two pins
+}

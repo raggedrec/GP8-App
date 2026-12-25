@@ -186,12 +186,10 @@ struct Straight {
         out.reset(in.restingCode());
     }
     double next(double volts) {
-        in.next(volts, 0.0);
         const auto when = clock.tick();
-        if (!when)
-            return out.next();
-        codes.push_back(in.codeAt(*when));
-        return out.next(codes.back(), *when);
+        if (const auto code = in.next(volts, 0.0, when))
+            codes.push_back(*code);
+        return when ? out.next(codes.empty() ? in.restingCode() : codes.back(), *when) : out.next();
     }
     std::vector<double> play(double seconds, double hz, double peak) {
         std::vector<double> wave;

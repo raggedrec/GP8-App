@@ -5,6 +5,7 @@
 // the gentler ones at twice.
 #pragma once
 
+#include "unit/Chorus.h"
 #include "unit/Compressor.h"
 #include "unit/Delay.h"
 #include "unit/Distortion.h"
@@ -29,6 +30,7 @@ struct Knobs {
     PhaserKnobs phaser;
     EqualizerKnobs equalizer;
     DelayKnobs delay;
+    ChorusKnobs chorus;
     double masterVolume = 70;
     Socket socket = Socket::output;
 };
@@ -67,7 +69,7 @@ private:
     Phaser phaser;
     Equalizer equalizer;
     Delay delay;
-    Circuit chorusBuffer, chorusMix;
+    Chorus chorus;
     Outputs outputs;
     Switched filterSwitch, compressorSwitch, overdriveSwitch{circuits::kBypassOverdrive}, distortionSwitch, phaserSwitch, equalizerSwitch;
 

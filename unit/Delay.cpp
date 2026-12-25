@@ -73,7 +73,7 @@ void Delay::wake() noexcept {
     level.sleep();
     clock.reset();
     std::fill(memory.begin(), memory.end(), static_cast<std::int16_t>(input.restingCode()));
-    at = 0;
+    at = written = 0;
     rested = 0;
     back = 0.0;
     awake = true;
@@ -90,12 +90,15 @@ double Delay::next(double volts) noexcept {
 void Delay::runChip(double boosted) noexcept {
     if (!awake)
         wake();
-    input.next(inputGate.weight() * boosted, echoGate.weight() * back);
+    const auto when = clock.tick();
+    if (const auto code = input.next(inputGate.weight() * boosted, echoGate.weight() * back, when)) {
+        written = (written + 1) % memory.size();
+        memory[written] = static_cast<std::int16_t>(*code);
+    }
     double converted;
-    if (const auto when = clock.tick()) {
-        memory[at] = static_cast<std::int16_t>(input.codeAt(*when));
-        converted = output.next(memory[(at + memory.size() - words) % memory.size()], *when);
+    if (when) {
         at = (at + 1) % memory.size();
+        converted = output.next(memory[(at + memory.size() - words) % memory.size()], *when);
     } else {
         converted = output.next();
     }

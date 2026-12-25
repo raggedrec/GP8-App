@@ -242,6 +242,10 @@ TEST_CASE("everything on, played hard, is solved from start to end") {
             k.distortion = {on(), anywhere(), anywhere()};
             k.phaser = {on(), anywhere(), anywhere(), anywhere()};
             k.equalizer = {on(), band(), band(), band(), anywhere()};
+            k.delay = {on(), anywhere(), static_cast<int>(random() % 1001), anywhere()};
+            k.chorus = {on(), anywhere(), anywhere(), anywhere(), anywhere(), anywhere()};
+            k.masterVolume = anywhere();
+            k.socket = either() ? unit::Socket::output : unit::Socket::lineOut;
             return k;
         };
         Rig rig(somewhere());

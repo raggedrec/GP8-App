@@ -43,7 +43,7 @@ private:
     KnobFilter feedbackKnob, levelKnob;
 
     std::vector<std::int16_t> memory;
-    size_t at = 0;                       // where the chip writes next
+    size_t at = 0, written = 0;          // the word of the chip's last tick, and the last one in the memory
     size_t words = 1, wantedWords = 1;   // how far back it reads
     Fader inputGate, echoGate;           // Q46, and Q47 with Q48
     bool on = false, awake = false;

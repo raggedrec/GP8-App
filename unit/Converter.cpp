@@ -62,16 +62,20 @@ void ConverterInput::reset() noexcept {
     gain.reset();
     squeeze.set(gainParam, noiseCellGain(kNoiseLeastAmps));
     heard.fill(restingVolts);
+    ticks.fill(std::nullopt);
 }
 
-double ConverterInput::next(double dry, double feedback) noexcept {
+std::optional<int> ConverterInput::next(double dry, double feedback, std::optional<double> tick) noexcept {
     // The loudness is that of one sample ago, as this one is not known yet.
     squeeze.set(gainParam, gain.next(heard[3] - restingVolts));
     squeeze.set(feedbackParam, feedback);
     heard = {heard[1], heard[2], heard[3], squeeze.next(filter.next(dry))};
-    return heard[3];
+    const auto due = ticks[0];
+    ticks = {ticks[1], tick};
+    return due ? std::optional(codeAt(*due)) : std::nullopt;
 }
 
+// The voltage between two samples is on a smooth curve through the four around it.
 int ConverterInput::codeAt(double when) const noexcept {
     const auto& [a, b, c, d] = heard;
     const double slope = c - a / 3.0 - b / 2.0 - d / 6.0, bend = a - 2.0 * b + c, change = d - a + 3.0 * (b - c);

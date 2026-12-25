@@ -76,10 +76,15 @@ inline unit::Knobs only(const unit::EqualizerKnobs& equalizer) {
     return k;
 }
 
-// The delay comes after SEND, so it is heard at OUTPUT.
+// The delay and the chorus come after SEND, so they are heard at OUTPUT.
 inline unit::Knobs only(const unit::DelayKnobs& delay) {
     auto k = allOff(unit::Socket::output);
     k.delay = delay;
+    return k;
+}
+inline unit::Knobs only(const unit::ChorusKnobs& chorus) {
+    auto k = allOff(unit::Socket::output);
+    k.chorus = chorus;
     return k;
 }
 
@@ -92,7 +97,7 @@ inline double dbm(const std::vector<double>& volts) { return toDb(rms(volts) / 0
 
 // The same knobs with every effect switched off.
 inline unit::Knobs switchedOff(unit::Knobs k) {
-    k.filter.on = k.compressor.on = k.overdrive.on = k.distortion.on = k.phaser.on = k.equalizer.on = k.delay.on = false;
+    k.filter.on = k.compressor.on = k.overdrive.on = k.distortion.on = k.phaser.on = k.equalizer.on = k.delay.on = k.chorus.on = false;
     return k;
 }
 
