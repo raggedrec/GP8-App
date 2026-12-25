@@ -60,6 +60,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout makeParameters() {
     return all;
 }
 
+template <size_t count, typename IdOf>
+std::array<const std::atomic<float>*, count> settings(const juce::AudioProcessorValueTreeState& params, IdOf&& idOf) {
+    std::array<const std::atomic<float>*, count> all;
+    for (size_t i = 0; i < count; ++i)
+        all[i] = params.getRawParameterValue(idOf(i));
+    return all;
+}
+
 }  // namespace
 
 RackProcessor::RackProcessor()
@@ -69,16 +77,11 @@ RackProcessor::RackProcessor()
       params(*this, nullptr, "RackEight", makeParameters()), power(params.getRawParameterValue("power")),
       inputSocket(params.getRawParameterValue("input_socket")),
       inputLevel(params.getRawParameterValue("input_level")),
-      masterVolume(params.getRawParameterValue("master_volume")),
       outputSocket(params.getRawParameterValue("output_socket")),
-      filter(settings("df_on", "df_sens", "df_cutoff", "df_q", "df_up")),
-      compressor(settings("cs_on", "cs_attack", "cs_sustain")),
-      overdrive(settings("od_on", "od_tone", "od_drive", "od_turbo")),
-      distortion(settings("ds_on", "ds_tone", "ds_dist")),
-      phaser(settings("ph_on", "ph_rate", "ph_depth", "ph_resonance")),
-      equalizer(settings("eq_on", "eq_hi", "eq_mid", "eq_lo", "eq_level")),
-      digitalDelay(settings("dd_on", "dd_level", "dd_time", "dd_feedback")),
-      digitalChorus(settings("dc_on", "dc_rate", "dc_depth", "dc_level", "dc_predelay", "dc_feedback")) {}
+      effectOn(settings<8>(params, [](size_t i) { return kEffects[i].on; })),
+      values(settings<27>(params, [](size_t i) { return kControls[i].id; })) {
+    loadPatch(0);
+}
 
 const juce::String RackProcessor::getName() const { return branding::kProductName; }
 
@@ -89,21 +92,14 @@ bool RackProcessor::isBusesLayoutSupported(const BusesLayout& layout) const {
 }
 
 unit::Knobs RackProcessor::knobs() const noexcept {
-    const auto on = [this](Setting button) { return setting(button) > 0.5f; };
-    // Every knob has whole numbers. JUCE keeps some of them a hair off, 58.999996 for 59.
-    const auto at = [this](Setting knob) { return std::round(static_cast<double>(setting(knob))); };
-    unit::Knobs k;
-    k.filter = {on(filter[0]), at(filter[1]), at(filter[2]), at(filter[3]), on(filter[4])};
-    k.compressor = {on(compressor[0]), at(compressor[1]), at(compressor[2])};
-    k.overdrive = {on(overdrive[0]), at(overdrive[1]), at(overdrive[2]), on(overdrive[3])};
-    k.distortion = {on(distortion[0]), at(distortion[1]), at(distortion[2])};
-    k.phaser = {on(phaser[0]), at(phaser[1]), at(phaser[2]), at(phaser[3])};
-    k.equalizer = {on(equalizer[0]), at(equalizer[1]), at(equalizer[2]), at(equalizer[3]), at(equalizer[4])};
-    k.delay = {on(digitalDelay[0]), at(digitalDelay[1]), juce::roundToInt(at(digitalDelay[2])), at(digitalDelay[3])};
-    k.chorus = {on(digitalChorus[0]), at(digitalChorus[1]), at(digitalChorus[2]),
-                at(digitalChorus[3]), at(digitalChorus[4]), at(digitalChorus[5])};
-    k.masterVolume = at(masterVolume);
-    k.socket = on(outputSocket) ? unit::Socket::lineOut : unit::Socket::output;
+    std::array<bool, 8> on;
+    std::array<float, 27> at;
+    for (size_t i = 0; i < on.size(); ++i)
+        on[i] = setting(effectOn[i]) > 0.5f;
+    for (size_t i = 0; i < at.size(); ++i)
+        at[i] = setting(values[i]);
+    auto k = knobsFor(on, at);
+    k.socket = setting(outputSocket) > 0.5f ? unit::Socket::lineOut : unit::Socket::output;
     return k;
 }
 
@@ -148,6 +144,7 @@ void RackProcessor::prepareToPlay(double sampleRate, int maxBlock) {
     for (auto* fade : {&powerFade, &socketFade, &sidesFade})
         fade->reset(sampleRate, kFadeSeconds);
     jump = true;
+    knobsNow = knobs();
     fallPerSample = kMeterFallDbPerSecond / sampleRate;
     peakDb.store(kMeterFloorDb, std::memory_order_relaxed);
 }
@@ -176,7 +173,10 @@ void RackProcessor::play(juce::AudioBuffer<float>& audio, bool bypassed) noexcep
     turnTo(socketFade, setting(inputSocket) > 0.5f ? 1.0f : 0.0f);
     turnTo(sidesFade, bypassed ? 1.0f : 0.0f);
     jump = false;
-    rack.setKnobs(knobs());
+    const int loadsBefore = loadsDone.load();
+    if (const auto wanted = knobs(); loading.load() == 0 && loadsDone.load() == loadsBefore)
+        knobsNow = wanted;
+    rack.setKnobs(knobsNow);
     const int chunk = static_cast<int>(wet[0].size());
     for (int start = 0; start < audio.getNumSamples(); start += chunk)
         processChunk(audio, start, std::min(chunk, audio.getNumSamples() - start));
@@ -209,7 +209,7 @@ void RackProcessor::processChunk(juce::AudioBuffer<float>& audio, int start, int
     if (audible) {
         if (!rackAwake) {
             rack.reset();
-            rack.setKnobs(knobs());
+            rack.setKnobs(knobsNow);
         }
         rack.process(wet[0].data(), wet[1].data(), count);
     }
@@ -230,8 +230,67 @@ void RackProcessor::processChunk(juce::AudioBuffer<float>& audio, int start, int
         audio.copyFrom(channel, start, dry[channel % 2].data(), count);
 }
 
+Patch RackProcessor::current() const {
+    Patch patch;
+    for (size_t i = 0; i < patch.on.size(); ++i)
+        patch.on[i] = setting(effectOn[i]) > 0.5f;
+    for (size_t i = 0; i < patch.values.size(); ++i)
+        patch.values[i] = std::round(setting(values[i]));  // JUCE keeps some a hair off, 58.999996 for 59
+    patch.pedal = pedalNow.load();
+    const juce::ScopedLock us(nameLock);
+    patch.name = nameNow;
+    return patch;
+}
+
+void RackProcessor::loadPatch(int slot) {
+    const auto patch = bank.read(slot);
+    {
+        const Loading guard(*this);
+        const auto turn = [this](const char* id, float value) {
+            auto* parameter = params.getParameter(id);
+            parameter->setValueNotifyingHost(parameter->convertTo0to1(value));
+        };
+        for (size_t i = 0; i < patch.on.size(); ++i)
+            turn(kEffects[i].on, patch.on[i] ? 1.0f : 0.0f);
+        for (size_t i = 0; i < patch.values.size(); ++i)
+            turn(kControls[i].id, patch.values[i]);
+        slotNow = slot;
+        setPedal(patch.pedal);
+        rename(patch.name);
+    }
+    updateHostDisplay(ChangeDetails().withProgramChanged(true));
+}
+
+void RackProcessor::rename(const std::string& name) {
+    const juce::ScopedLock us(nameLock);
+    nameNow = tidyName(name);
+}
+
+void RackProcessor::setPedal(int pedal) {
+    pedalNow = pedal > 0 && pedal <= static_cast<int>(kControls.size()) ? pedal : 0;
+}
+
+// Music programs choose the slot again after they open a song. That must not drop the song's edits.
+void RackProcessor::setCurrentProgram(int index) {
+    if (index != slot() && juce::isPositiveAndBelow(index, kPatches))
+        loadPatch(index);
+}
+
+const juce::String RackProcessor::getProgramName(int index) {
+    if (!juce::isPositiveAndBelow(index, kPatches))
+        return {};
+    // The rack's letters differ from a computer's in three places.
+    const auto name = juce::String(bank.read(index).name).replaceCharacters("\x5c\x7e\x7f", juce::String(L"\u00a5\u2192\u2190"));
+    return (juce::String(slotName(index)) + " " + name).trimEnd();
+}
+
 void RackProcessor::getStateInformation(juce::MemoryBlock& out) {
-    if (const auto xml = params.copyState().createXml())
+    auto song = params.copyState();
+    const auto patch = current();
+    song.setProperty("slot", slot(), nullptr);
+    song.setProperty("name", juce::String(patch.name), nullptr);
+    song.setProperty("pedal", patch.pedal, nullptr);
+    if (const auto xml = song.createXml())
         copyXmlToBinary(*xml, out);
 }
 
@@ -249,7 +308,12 @@ void RackProcessor::setStateInformation(const void* data, int size) {
             song.appendChild({"PARAM", {{"id", known.paramID}, {"value", known.convertFrom0to1(known.getDefaultValue())}}},
                              nullptr);
     }
+    const Loading guard(*this);
     params.replaceState(song);
+    const int slot = song["slot"];
+    slotNow = juce::isPositiveAndBelow(slot, kPatches) ? slot : 0;
+    setPedal(song["pedal"]);
+    rename(song.getProperty("name", "No Name").toString().toStdString());
 }
 
 juce::AudioProcessorEditor* RackProcessor::createEditor() { return new RackEditor(*this); }

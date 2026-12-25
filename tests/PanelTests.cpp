@@ -22,7 +22,11 @@ struct Panel {
     RackProcessor& rack;
     std::unique_ptr<juce::AudioProcessorEditor> editor{rack.createEditorAndMakeActive()};
 
-    Panel() : own(std::make_unique<RackProcessor>()), rack(*own) { editor->setVisible(true); }
+    Panel() : own(std::make_unique<RackProcessor>()), rack(*own) {
+        for (auto* setting : rack.getParameters())  // not on a patch
+            setting->setValueNotifyingHost(setting->getDefaultValue());
+        editor->setVisible(true);
+    }
     explicit Panel(RackProcessor& app) : rack(app) { editor->setVisible(true); }
     ~Panel() { rack.editorBeingDeleted(editor.get()); }
 
@@ -91,7 +95,7 @@ struct Effect {
     const char *key, *on;
     std::vector<const char*> knobs;
 };
-const std::vector<Effect> kEffects{{"key1", "df_on", {"df_sens", "df_cutoff", "df_q"}},
+const std::vector<Effect> kEffectParts{{"key1", "df_on", {"df_sens", "df_cutoff", "df_q"}},
                                    {"key2", "cs_on", {"cs_attack", "cs_sustain"}},
                                    {"key3", "od_on", {"od_tone", "od_drive"}},
                                    {"key4", "ds_on", {"ds_tone", "ds_dist"}},
@@ -105,7 +109,7 @@ std::vector<std::pair<const char*, const char*>> buttons() {
     std::vector<std::pair<const char*, const char*>> all{
         {"power", "power"}, {"input_socket", "input_socket"}, {"od_turbo", "od_turbo"}, {"df_up", "df_up"},
         {"output_socket", "output_socket"}};
-    for (const auto& effect : kEffects)
+    for (const auto& effect : kEffectParts)
         all.push_back({effect.key, effect.on});
     return all;
 }
@@ -113,7 +117,7 @@ std::vector<std::pair<const char*, const char*>> buttons() {
 // Every knob and slider. Their IDs are those of their settings.
 std::vector<const char*> knobs() {
     std::vector<const char*> all{"input_level", "master_volume"};
-    for (const auto& effect : kEffects)
+    for (const auto& effect : kEffectParts)
         all.insert(all.end(), effect.knobs.begin(), effect.knobs.end());
     return all;
 }
@@ -133,8 +137,8 @@ TEST_CASE("the display names the effect touched last") {
     Panel panel;
     const auto shows = [&panel](const char* name) {
         std::array<bool, 8> on{};
-        for (size_t i = 0; i < kEffects.size(); ++i)
-            on[i] = panel.get(kEffects[i].on) > 0.5f;
+        for (size_t i = 0; i < kEffectParts.size(); ++i)
+            on[i] = panel.get(kEffectParts[i].on) > 0.5f;
         DotMatrix wanted;
         wanted.setBounds(panel.part("display").getLocalBounds());
         wanted.setLines(displayLines(true, on, name));
@@ -162,14 +166,14 @@ TEST_CASE("the display names the effect touched last") {
 
 TEST_CASE("each key switches its own effect") {
     Panel panel;
-    for (const auto& pressed : kEffects) {
+    for (const auto& pressed : kEffectParts) {
         INFO(pressed.key);
         std::map<std::string, float> before;
-        for (const auto& effect : kEffects)
+        for (const auto& effect : kEffectParts)
             before[effect.on] = panel.get(effect.on);
         const int glow = panel.glowing(pressed.key);
         panel.click(pressed.key);
-        for (const auto& effect : kEffects)
+        for (const auto& effect : kEffectParts)
             CHECK(panel.get(effect.on) == (&effect == &pressed ? 1.0f - before[effect.on] : before[effect.on]));
         CHECK(panel.glowing(pressed.key) != glow);  // its light
     }

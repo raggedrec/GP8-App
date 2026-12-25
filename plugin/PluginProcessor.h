@@ -1,6 +1,7 @@
 // The app and the plugin: sound from the computer in, through the rack, and back out.
 #pragma once
 
+#include "plugin/PatchBank.h"
 #include "unit/Rack.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -18,6 +19,15 @@ public:
 
     // How hard the guitar hits the rack, after INPUT LEVEL. 0 is full scale. Falls 20 dB per second.
     float inputPeakDb() const noexcept { return peakDb.load(std::memory_order_relaxed); }
+
+    int slot() const noexcept { return slotNow.load(); }
+    Patch current() const;  // what you hear now, edits included
+    void loadPatch(int slot);  // drops edits. On the message thread
+    juce::Result writePatch(int slot) { return bank.write(slot, current()); }  // changes nothing you hear
+    void rename(const std::string& name);
+    void setPedal(int pedal);  // 1 to 27, or 0 for none
+    int loads() const noexcept { return loadsDone.load(); }  // counts up with every patch or song loaded
+    PatchBank& patches() noexcept { return bank; }
 
     void prepareToPlay(double sampleRate, int maxBlock) override;
     void releaseResources() override {}
@@ -38,10 +48,10 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override;
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram(int) override {}
-    const juce::String getProgramName(int) override { return {}; }
+    int getNumPrograms() override { return kPatches; }
+    int getCurrentProgram() override { return slot(); }
+    void setCurrentProgram(int index) override;
+    const juce::String getProgramName(int index) override;
     void changeProgramName(int, const juce::String&) override {}
 
 private:
@@ -57,15 +67,20 @@ private:
     void play(juce::AudioBuffer<float>& audio, bool bypassed) noexcept;
     void processChunk(juce::AudioBuffer<float>& audio, int start, int count) noexcept;
     using Setting = const std::atomic<float>*;
-    template <typename... Ids>
-    std::array<Setting, sizeof...(Ids)> settings(Ids... ids) const {
-        return {params.getRawParameterValue(ids)...};
-    }
     unit::Knobs knobs() const noexcept;
     float setting(Setting value) const noexcept { return value->load(std::memory_order_relaxed); }
     float inputGain() const noexcept;
 
+    // Lives while a patch or a song loads. Until then the audio thread keeps the knobs it has, so that no block plays half
+    // a patch.
+    struct Loading {
+        RackProcessor& p;
+        explicit Loading(RackProcessor& rack) : p(rack) { ++p.loading; }
+        ~Loading() { ++p.loadsDone; --p.loading; }
+    };
+
     unit::Rack rack;
+    unit::Knobs knobsNow;  // the audio thread's own
     bool rackAwake = false;
     std::atomic<bool> startAfresh{false};  // the music program wants no sound left from before
     Delay delay[2];
@@ -78,13 +93,13 @@ private:
     std::atomic<float> peakDb{-100.0f};
     double fallPerSample = 0.0;
 
-    Setting power, inputSocket, inputLevel, masterVolume, outputSocket;
-    std::array<Setting, 5> filter;      // on, SENS, CUTOFF, Q, UP
-    std::array<Setting, 3> compressor;  // on, ATTACK, SUSTAIN
-    std::array<Setting, 4> overdrive;   // on, TONE, DRIVE, TURBO
-    std::array<Setting, 3> distortion;  // on, TONE, DIST
-    std::array<Setting, 4> phaser;      // on, RATE, DEPTH, RESONANCE
-    std::array<Setting, 5> equalizer;   // on, HI, MID, LO, OUT LEVEL
-    std::array<Setting, 4> digitalDelay;   // on, E.LEVEL, D.TIME, F.BACK
-    std::array<Setting, 6> digitalChorus;  // on, RATE, DEPTH, E.LEVEL, PRE DELAY, F.BACK
+    Setting power, inputSocket, inputLevel, outputSocket;
+    std::array<Setting, 8> effectOn;  // as kEffects
+    std::array<Setting, 27> values;   // as kControls
+
+    PatchBank bank;
+    std::atomic<int> loading{0}, loadsDone{0};
+    std::atomic<int> slotNow{0}, pedalNow{0};
+    juce::CriticalSection nameLock;  // hosts may save a song from any thread
+    std::string nameNow;
 };

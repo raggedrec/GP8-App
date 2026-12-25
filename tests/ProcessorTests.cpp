@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <map>
+#include <thread>
 
 using Catch::Approx;
 
@@ -38,6 +39,8 @@ struct Host {
     bool bypassed = false;  // by the host's own button
 
     explicit Host(int ins = 1, int outs = 2) : inputs(ins), outputs(outs) {
+        for (auto* setting : rack.getParameters())  // not on a patch
+            setting->setValueNotifyingHost(setting->getDefaultValue());
         REQUIRE(rack.setBusesLayout(layout(ins, outs)));
         rack.prepareToPlay(kRate, kBlock);
     }
@@ -114,6 +117,15 @@ double differenceFromUnit(Host& host, const unit::Knobs& knobs, double before = 
         worst = std::max({worst, std::abs(found[0][i] - left[i] / unit::kVoltsAtFullScale),
                           std::abs(found[1][i] - right[i] / unit::kVoltsAtFullScale)});
     return worst;
+}
+
+juce::MemoryBlock save(RackProcessor& p) {
+    juce::MemoryBlock saved;
+    p.getStateInformation(saved);
+    return saved;
+}
+void open(RackProcessor& p, const juce::MemoryBlock& saved) {
+    p.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
 }
 
 // The same noise every time, between -1 and 1.
@@ -357,6 +369,8 @@ TEST_CASE("a song made with stage 1 opens unchanged") {
         INFO(id);
         CHECK(get(host.rack, id) == 0.0f);
     }
+    CHECK(host.rack.current().name == "No Name");
+    CHECK(host.rack.slot() == 0);
     unit::Knobs wanted;
     wanted.overdrive = {true, 83, 12, true};
     wanted.masterVolume = 41;
@@ -392,6 +406,7 @@ TEST_CASE("a song made with 0.2.1 opens unchanged") {
         CHECK(get(host.rack, "dd_on") == 0.0f);
         CHECK(get(host.rack, "dc_on") == 0.0f);
         CHECK(get(host.rack, "output_socket") == 0.0f);
+        CHECK(host.rack.current().name == "No Name");
 
         unit::Knobs then;  // as 0.2.1 played it: what comes out of SEND, times volume / 70
         then.compressor = {true, 50, 64};
@@ -415,7 +430,7 @@ TEST_CASE("a song made with 0.2.1 opens unchanged") {
     }
 }
 
-TEST_CASE("a new song starts with only the overdrive on") {
+TEST_CASE("no setting has changed its default") {
     Host host;
     for (const auto& [id, value] : std::map<const char*, float>{
              {"df_on", 0.0f}, {"df_sens", 50.0f}, {"df_cutoff", 50.0f}, {"df_q", 50.0f}, {"df_up", 1.0f},
@@ -563,4 +578,228 @@ TEST_CASE("tells the host how long the echoes last") {
     CHECK(after("dc_on", 1) > 3.0);  // the chorus rings on, too
     CHECK(host.rack.getTailLengthSeconds() <= 20.1);
     CHECK(after("dc_feedback", 0) < 0.2);
+}
+
+TEST_CASE("a new song starts on A-1-1") {
+    const juce::ScopedJuceInitialiser_GUI juce;
+    RackProcessor rack;
+    CHECK(rack.slot() == 0);
+    CHECK(rack.current() == rack.patches().read(0));
+    CHECK(rack.current().name == "Tune Up?");
+}
+
+TEST_CASE("each of the 128 patches loads as it is stored") {
+    Host host;
+    for (int slot = kPatches - 1; slot >= 0; --slot) {
+        INFO(slotName(slot));
+        const int before = host.rack.loads();
+        host.rack.loadPatch(slot);
+        CHECK(host.rack.slot() == slot);
+        CHECK(host.rack.current() == factoryPatches()[static_cast<size_t>(slot)]);
+        CHECK(host.rack.loads() == before + 1);
+    }
+}
+
+TEST_CASE("loading a patch leaves the inputs, the output and POWER alone") {
+    Host host;
+    const std::map<const char*, float> own{
+        {"power", 0.0f}, {"input_socket", 1.0f}, {"input_level", -7.5f}, {"output_socket", 1.0f}};
+    for (const auto& [id, value] : own)
+        set(host.rack, id, value);
+    host.rack.loadPatch(20);
+    for (const auto& [id, value] : own) {
+        INFO(id);
+        CHECK(get(host.rack, id) == Approx(value));
+    }
+}
+
+TEST_CASE("a stored patch is there for every other copy") {
+    Host host;
+    RackProcessor other;
+    host.rack.loadPatch(9);
+    set(host.rack, "cs_attack", 11);
+    set(host.rack, "dd_time", 777);
+    set(host.rack, "ph_on", 1);
+    host.rack.rename("Mine");
+    const auto mine = host.rack.current();
+    CHECK(host.rack.writePatch(5).wasOk());
+    CHECK(host.rack.slot() == 9);
+    CHECK(host.rack.current() == mine);
+    other.loadPatch(5);
+    CHECK(other.current() == mine);
+    CHECK(other.current().values[4] == 11.0f);
+    CHECK(other.current().name == "Mine");
+}
+
+TEST_CASE("names and pedal targets keep to the rack's limits") {
+    Host host;
+    host.rack.rename("A name that is far too long");
+    CHECK(host.rack.current().name == "A name that is f");
+    host.rack.setPedal(27);
+    CHECK(host.rack.current().pedal == 27);
+    for (const int nowhere : {28, -1}) {
+        host.rack.setPedal(1);
+        host.rack.setPedal(nowhere);
+        CHECK(host.rack.current().pedal == 0);
+    }
+}
+
+TEST_CASE("a song reopens with edits that were never stored") {
+    Host host;
+    host.rack.loadPatch(9);
+    set(host.rack, "cs_attack", 12);
+    host.rack.rename("Mine");
+    host.rack.setPedal(27);
+    const auto edited = host.rack.current();
+    const auto song = save(host.rack);
+    for (const bool changedSince : {false, true}) {
+        INFO(changedSince);
+        if (changedSince)
+            CHECK(PatchBank().write(9, factoryPatches()[40]).wasOk());
+        RackProcessor reopened;
+        const int before = reopened.loads();
+        open(reopened, song);
+        CHECK(reopened.loads() == before + 1);
+        reopened.setCurrentProgram(9);  // as music programs do after opening a song
+        CHECK(reopened.slot() == 9);
+        CHECK(reopened.current() == edited);
+    }
+}
+
+TEST_CASE("a song made with 0.3.0 opens unchanged") {
+    juce::XmlElement song("RackEight");
+    for (const auto& [id, value] : kAllMoved) {
+        auto* setting = song.createNewChildElement("PARAM");
+        setting->setAttribute("id", id);
+        setting->setAttribute("value", value);
+    }
+    juce::MemoryBlock saved;
+    juce::AudioProcessor::copyXmlToBinary(song, saved);
+    Host host;
+    host.rack.loadPatch(33);
+    open(host.rack, saved);
+    CHECK(host.rack.slot() == 0);
+    CHECK(host.rack.current().name == "No Name");
+    CHECK(host.rack.current().pedal == 0);
+    host.rack.setCurrentProgram(0);
+    for (const auto& [id, value] : kAllMoved) {
+        INFO(id);
+        CHECK(get(host.rack, id) == Approx(value));
+    }
+    CHECK(differenceFromUnit(host, allMoved()) < 1e-5);
+}
+
+TEST_CASE("a song with nonsense in it still opens") {
+    const auto song = juce::parseXML(R"(<RackEight slot="900" pedal="-4" name="A name of forty letters, which is a lot.">
+  <PARAM id="cs_attack" value="12.0"/></RackEight>)");
+    REQUIRE(song != nullptr);
+    juce::MemoryBlock saved;
+    juce::AudioProcessor::copyXmlToBinary(*song, saved);
+    Host host;
+    host.rack.loadPatch(33);
+    open(host.rack, saved);
+    CHECK(host.rack.slot() == 0);
+    CHECK(host.rack.current().pedal == 0);
+    CHECK(host.rack.current().name == "A name of forty");
+    CHECK(get(host.rack, "cs_attack") == 12.0f);
+}
+
+TEST_CASE("the host's list has all 128") {
+    Host host;
+    REQUIRE(host.rack.getNumPrograms() == 128);
+    CHECK(host.rack.getProgramName(0) == "A-1-1 Tune Up?");
+    CHECK(host.rack.getProgramName(127) == "B-8-8 BYPASS");
+    host.rack.setCurrentProgram(127);
+    CHECK(host.rack.getCurrentProgram() == 127);
+    CHECK(host.rack.current() == factoryPatches()[127]);
+    for (const int nowhere : {-1, 128}) {
+        host.rack.setCurrentProgram(nowhere);
+        CHECK(host.rack.getCurrentProgram() == 127);
+        CHECK(host.rack.getProgramName(nowhere).isEmpty());
+    }
+    auto odd = factoryPatches()[0];
+    odd.name = "\x5c \x7e \x7f";
+    CHECK(PatchBank().write(1, odd).wasOk());
+    CHECK(host.rack.getProgramName(1) == juce::String(juce::CharPointer_UTF8("A-1-2 \xc2\xa5 \xe2\x86\x92 \xe2\x86\x90")));
+}
+
+TEST_CASE("a block that plays while a patch loads keeps the old sound") {
+    struct Meanwhile : juce::AudioProcessorParameter::Listener {
+        std::function<void()> then;
+        void parameterValueChanged(int, float) override { then(); }
+        void parameterGestureChanged(int, bool) override {}
+    };
+    Host loading, waiting;
+    std::vector<std::vector<double>> during;
+    for (auto* host : {&loading, &waiting}) {
+        host->rack.loadPatch(0);
+        host->play(0.3, sine(220, 0.05));
+    }
+    Meanwhile meanwhile;
+    meanwhile.then = [&] { during = loading.play(0.05, sine(220, 0.05)); };
+    auto* last = loading.rack.params.getParameter("master_volume");  // by now, the others have changed
+    last->addListener(&meanwhile);
+    loading.rack.loadPatch(5);
+    last->removeListener(&meanwhile);
+    REQUIRE_FALSE(during.empty());
+    CHECK(during == waiting.play(0.05, sine(220, 0.05)));
+    CHECK(loading.play(0.05, sine(220, 0.05)) != waiting.play(0.05, sine(220, 0.05)));
+}
+
+// The six worst jumps of 128 in the planning, 2.4 times at most.
+TEST_CASE("changing patches while a note rings makes no click") {
+    const auto note = sine(200, 0.1 / unit::kVoltsAtFullScale);
+    const auto at = [](int bank, int number) { return (bank - 1) * 8 + number - 1; };
+    const std::vector<std::pair<int, int>> jumps{{at(6, 2), at(3, 1)}, {at(2, 3), at(5, 5)}, {at(6, 7), at(7, 2)},
+                                                 {at(3, 5), at(1, 7)}, {at(3, 6), at(8, 5)}, {at(6, 4), at(7, 6)}};
+    for (const auto& [from, to] : jumps) {
+        INFO(slotName(from) << " to " << slotName(to));
+        const auto start = [](Host& host, int slot) {
+            host.rack.loadPatch(slot);
+            host.rack.prepareToPlay(kRate, kBlock);
+        };
+        Host changing, alone;
+        start(changing, from);
+        start(alone, to);
+        const auto before = changing.play(0.7, note), second = alone.play(0.9, note);
+        changing.rack.loadPatch(to);
+        auto during = changing.play(0.9, note);
+        for (size_t c = 0; c < 2; ++c) {
+            during[c].insert(during[c].begin(), before[c].back());
+            CHECK(largestStep(during[c]) <= 3.0 * std::max(largestStep(before[c]), largestStep(second[c])));
+        }
+    }
+}
+
+TEST_CASE("patches can be loaded while another thread plays", "[threads]") {
+    Host host;
+    const auto chord = strummedChord(0.5, kRate);
+    std::atomic<bool> stop{false};
+    std::atomic<int> played{0};
+    float loudest = 0.0f;
+    bool finite = true;
+    std::thread player([&] {
+        juce::AudioBuffer<float> audio(2, kBlock);
+        juce::MidiBuffer midi;
+        for (size_t at = 0; !stop; ++played) {
+            for (int i = 0; i < kBlock; ++i, at = (at + 1) % chord.size())
+                audio.setSample(0, i, static_cast<float>(chord[at] / unit::kVoltsAtFullScale));
+            host.rack.processBlock(audio, midi);
+            for (int c = 0; c < 2; ++c)
+                for (int i = 0; i < kBlock; ++i) {
+                    finite = finite && std::isfinite(audio.getSample(c, i));
+                    loudest = std::max(loudest, std::abs(audio.getSample(c, i)));
+                }
+        }
+    });
+    for (int slot = 0; slot < kPatches; ++slot) {
+        for (const int was = played; played < was + 3;)
+            std::this_thread::yield();
+        host.rack.loadPatch(slot);
+    }
+    stop = true;
+    player.join();
+    CHECK(finite);
+    CHECK(loudest > 0.01f);
+    CHECK(loudest <= static_cast<float>(unit::kCeiling) + 1e-6f);
 }
