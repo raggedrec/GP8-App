@@ -93,7 +93,7 @@ Please also note anything that crackles, clicks or feels late under your fingers
 
 ## 5. How much of the computer it uses
 
-With all six effects on it takes between a quarter and a half of one processor core, depending on the computer. That is about half of what 0.2.0 took, with the same sound. Most sounds use two to four effects and take between a twentieth and a quarter. The phaser is the heaviest. An effect that is off takes little.
+With all six effects on it takes about a quarter of one processor core, and up to about half for a moment on the slowest machine it was tested on. That is half of what 0.2.0 took, with the same sound. Most sounds use two to four effects and take about a tenth. The overdrive and the phaser are the heaviest. An effect that is off takes little.
 
 Set your interface to 44.1 or 48 kHz. At 96 kHz the calculation has more to do, and with everything on it can fall behind.
 
