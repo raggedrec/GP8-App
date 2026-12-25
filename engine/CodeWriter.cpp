@@ -160,7 +160,7 @@ std::string CodeWriter::pass(const Solver& s, bool held) {
     std::vector<std::string> moves;
     for (int i = 0; i < k; ++i) {
         moves.push_back("x" + std::to_string(i));
-        small.push_back("(std::abs(" + moves.back() + ") < kLastStep)");
+        small.push_back("little(" + moves.back() + ")");
     }
     text << in << "if (!std::isfinite(" << inPairs(moves, "+") << "))\n" << in << "    return false;\n";
     for (int i = 0; i < k; ++i)
@@ -169,9 +169,8 @@ std::string CodeWriter::pass(const Solver& s, bool held) {
     if (!s.parts.opAmps.empty()) {
         std::vector<std::string> within;
         for (size_t i = 0; i < s.parts.opAmps.size(); ++i)
-            within.push_back((held ? "((h" + std::to_string(i) + " != 0) | " : "(") +
-                             ("(std::abs(v" + std::to_string(s.parts.opAmps[i].row) + ") <= OpAmp::kMostVolts))"));
-        text << in << "if (!(" << inPairs(within, "&") << ")) {  // one has gone beyond its limit\n" << (held ? "" : in + "    held = true;\n");
+            within.push_back("within(v" + std::to_string(s.parts.opAmps[i].row) + (held ? ", h" + std::to_string(i) : "") + ")");
+        text << in << "if (!" << inPairs(within, "&") << ") {  // one has gone beyond its limit\n" << (held ? "" : in + "    held = true;\n");
         for (size_t i = 0; i < s.parts.opAmps.size(); ++i)
             text << in << "    limit(v" << s.parts.opAmps[i].row << ", h" << i << ");\n";
         text << in << "    continue;\n" << in << "}\n";

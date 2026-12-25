@@ -131,26 +131,30 @@ inline void limit(double& volts, int& side) noexcept {
     volts = side * OpAmp::kMostVolts;
 }
 
+// These two answer 1 or 0, as numbers, so that many answers can be combined without a decision for each.
+inline int within(double volts, int side = 0) noexcept { return side != 0 || std::abs(volts) <= OpAmp::kMostVolts; }
+inline int little(double move) noexcept { return std::abs(move) < kLastStep; }
+
 // True if a part, at the voltages found, passes what its line said: the answer needs no further pass.
 // The line misses a curve that bends over "scale" volts by about move x move / (2 x scale).
-inline bool near(double volts, double last, double scale) noexcept {
+inline bool closeTo(double volts, double last, double scale) noexcept {
     const double move = volts - last;
     return move * move < 2.0 * scale * kMissedVolts;
 }
-inline bool near(const Junction& j, double volts, double last) noexcept {
-    return near(volts, last, j.slopeVolts) || (j.shut(volts) && j.shut(last));
+inline bool closeTo(const Junction& j, double volts, double last) noexcept {
+    return closeTo(volts, last, j.slopeVolts) || (j.shut(volts) && j.shut(last));
 }
 inline bool followed(const JfetPart& j, double drain, double gate, double source) noexcept {
-    return near(gate - source, j.lastSource, kThermalVolts) && near(gate - drain, j.lastDrain, kThermalVolts);
+    return closeTo(gate - source, j.lastSource, kThermalVolts) && closeTo(gate - drain, j.lastDrain, kThermalVolts);
 }
 inline bool followed(const BipolarPart& q, double collector, double base, double emitter) noexcept {
-    return near(q.device.junction, q.device.sign * (emitter - base), q.lastEmitter) &&
-           near(q.device.junction, q.device.sign * (collector - base), q.lastCollector);
+    return closeTo(q.device.junction, q.device.sign * (emitter - base), q.lastEmitter) &&
+           closeTo(q.device.junction, q.device.sign * (collector - base), q.lastCollector);
 }
 inline bool followed(const DiodePart& d, double anode, double cathode) noexcept {
-    return near(d.device.junction, anode - cathode, d.last);
+    return closeTo(d.device.junction, anode - cathode, d.last);
 }
 inline bool followed(const ChipPart& x, double in) noexcept { return GainChip::overload(in, x.most) == x.overload; }
-inline bool followed(const CellPart& c, double in) noexcept { return near(in, c.last, PhaserCell::kReach); }
+inline bool followed(const CellPart& c, double in) noexcept { return closeTo(in, c.last, PhaserCell::kReach); }
 
 }  // namespace engine

@@ -1,6 +1,6 @@
 # Trying Rack Eight
 
-Version 0.2.0 plays six of the original's eight effects: Dynamic Filter, Compressor, Overdrive, Distortion, Phaser and Equalizer. Digital Delay and Digital Chorus come in stage 3, and their keys, **7** and **8**, are dark until then. "Rack Eight" is a placeholder name.
+Version 0.2.1 plays six of the original's eight effects: Dynamic Filter, Compressor, Overdrive, Distortion, Phaser and Equalizer. Digital Delay and Digital Chorus come in stage 3, and their keys, **7** and **8**, are dark until then. "Rack Eight" is a placeholder name.
 
 **If you tried 0.1.2:** the overdrive's TONE is brighter now. The old version was wrong. It left out two resistors inside the tone chip, so at TONE 50 it had 5 to 7 dB too little treble. Songs you made with the old plugin open with the same settings, and the new effects off.
 
@@ -93,7 +93,7 @@ Please also note anything that crackles, clicks or feels late under your fingers
 
 ## 5. How much of the computer it uses
 
-More than it should, for now. With all six effects on it takes between half and four fifths of one processor core, and on the slowest machine it was tested on, the sound would break up at 128 samples. Most sounds use two to four effects and take between a tenth and a half. The phaser is the heaviest, at a quarter to a third. An effect that is off takes little.
+With all six effects on it takes between a quarter and a half of one processor core, depending on the computer. That is about half of what 0.2.0 took, with the same sound. Most sounds use two to four effects and take between a twentieth and a quarter. The phaser is the heaviest. An effect that is off takes little.
 
 Set your interface to 44.1 or 48 kHz. At 96 kHz the calculation has more to do, and with everything on it can fall behind.
 

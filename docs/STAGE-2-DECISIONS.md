@@ -2,36 +2,38 @@
 
 The plan did not settle these, or turned out wrong. Any of them can be changed. Part values, chip formulas and what ngspice said are in `STAGE-2-CIRCUITS.md`.
 
-## The computer load is over the design's goal
+## The computer load
 
-The design asked for all eight effects within 25% of one processor core. The six analog ones already take two to three times that with everything on. **On GitHub's Mac the slowest moment passed 100%, which means a dropout at 128 samples.** Factory sounds stay below 100% everywhere, but the phased one takes 42 to 45% on GitHub's Mac and Windows machines, not 25%.
+Version 0.2.0 took two to three times what the design allows, and on GitHub's Mac the slowest moment passed 100%, which means a dropout at 128 samples. Version 0.2.1 does the same calculation in about half the time:
 
-Percent of one core, 48 kHz, 128 samples, strumming hard. All three are shared, virtual machines whose speed swings, so an ordinary computer may well do better. The build machine's rows are the calmest of four runs, the other two were measured once, with version 0.2.0. Average / slowest moment:
+| | Build machine, 0.2.0 | 0.2.1 |
+|---|---|---|
+| Every effect off | 3.6 / 4.0 | 2.4 / 2.7 |
+| Dynamic Filter alone | 5.9 / 7.4 | 3.6 / 5.9 |
+| Compressor alone | 7.7 / 9.3 | 4.8 / 6.5 |
+| Overdrive alone, Turbo ON | 15.2 / 18.9 | 8.9 / 12.1 |
+| Overdrive alone, Turbo OFF | 13.3 / 17.2 | 8.9 / 13.4 |
+| Distortion alone | 8.6 / 9.6 | 4.3 / 5.2 |
+| Phaser alone | 23.7 / 25.7 | 9.5 / 14.3 |
+| Equalizer alone | 6.0 / 6.6 | 3.2 / 3.9 |
+| Factory sound A-2-2, clean | 10.1 / 12.2 | 5.6 / 7.4 |
+| Factory sound A-1-5, lead | 22.2 / 26.6 | 12.0 / 16.2 |
+| Factory sound A-1-4, phased | 29.8 / 37.4 | 12.2 / 16.6 |
+| All six, Turbo ON | 52.8 / 57.8 | 25.3 / 32.9 |
+| All six, Turbo OFF | 50.6 / 56.5 | 26.3 / 34.1 |
+| All six, INPUT LEVEL +24 | 50.3 / 56.1 | 32.8 / 49.2 |
+| All six, silence after playing | 33.6 / 51.8 | 18.1 / 27.9 |
 
-| | Build machine | GitHub's Mac | GitHub's Windows |
-|---|---|---|---|
-| Every effect off | 3.4 / 3.7 | 4.3 / 11.5 | 5.8 / 6.7 |
-| Dynamic Filter alone | 5.5 / 7.0 | 7.3 / 16.6 | 9.5 / 11.8 |
-| Compressor alone | 7.3 / 8.8 | 8.9 / 20.3 | 13.2 / 15.8 |
-| Overdrive alone, Turbo ON | 12.9 / 15.8 | 18.3 / 42.1 | 23.6 / 28.4 |
-| Overdrive alone, Turbo OFF | 11.1 / 14.8 | 15.4 / 37.6 | 21.2 / 28.0 |
-| Distortion alone | 8.8 / 11.5 | 10.1 / 26.3 | 13.7 / 15.5 |
-| Phaser alone | 23.7 / 31.3 | 33.2 / 69.0 | 33.5 / 34.8 |
-| Equalizer alone | 6.1 / 6.7 | 7.4 / 17.6 | 9.4 / 10.2 |
-| Factory sound A-2-2, clean | 9.2 / 10.5 | 11.9 / 30.2 | 16.5 / 19.4 |
-| Factory sound A-1-5, lead | 20.6 / 32.7 | 26.1 / 52.6 | 35.0 / 40.4 |
-| Factory sound A-1-4, phased (goal: 25) | 28.7 / 32.0 | 41.8 / 79.0 | 44.5 / 47.8 |
-| All six, Turbo ON | 44.3 / 57.4 | 70.5 / **133.4** | 80.5 / 86.4 |
-| All six, Turbo OFF | 45.9 / 54.5 | 66.5 / **105.6** | 78.0 / 86.4 |
-| All six, INPUT LEVEL +24 | 49.5 / 59.6 | 65.5 / 92.1 | 77.7 / 86.3 |
-| All six, silence after playing | 32.1 / 52.3 | 43.2 / 98.2 | 53.2 / 79.6 |
+Percent of one core, 48 kHz, 128 samples, strumming hard. Average / slowest moment. Shared, virtual machines like this one swing in speed, so an ordinary computer may well do better. The build machine's figures are the calmest of three runs of each version, taken in turns.
 
-The phaser is the dearest because its eight stages all depend on each other, so 28 voltages are solved together, about twice per sample. Three ways to speed up the solver were built and measured, and none of them helped. Running the phaser at half its rate would halve its load, but puts its treble up to 2 dB off. Two things are left:
+**What changed:**
 
-1. **Have the build turn each circuit file into its own program code.** Today one general solver follows lists that say which numbers to combine, for every circuit alike. Code written for one circuit skips the lists. It would be the same calculation with the same sound. How much it gains is not known until it is tried on the phaser.
-2. **A simplified phaser.** That gives up part of the full circuit model, so it is the owner's decision, not the builder's.
+- **Every circuit has program code of its own.** One general solver used to follow lists that say which numbers to combine, for every circuit alike. Now the build writes those steps out in full for each circuit, clipping chips included (`tools/write_code.cpp`). The general solver is still there: it finds each circuit's resting state, takes over in the rare sample the new code cannot settle, and checks the new code in the tests.
+- **One pass per sample is usually enough, not two.** The solver now guesses better where the voltages are heading, and it stops as soon as every curved part passes what the last pass assumed. The old rule asked for a second pass just to confirm the first.
 
-Stage 3 adds two more effects, so this has to be settled before it.
+**What it does to the sound:** nothing you could hear, and it is closer to the exact answer. Measured against a version that works every sample out to a billionth of a volt, all six effects together are now off by -105 dB, against -72 dB in 0.2.0. Along the way a small fault came to light: in 0.2.0 a tone chip that was just coming out of overload could be caught halfway for one sample, up to 0.02 V off.
+
+**What is left.** The goal is 25% for all eight effects. Stage 3 adds two that are mostly digital, and should cost less than the phaser did. If it gets tight after all, the next thing to try is running the simple circuits several at a time.
 
 ## Decisions you might want to change
 
@@ -67,7 +69,8 @@ Stage 3 adds two more effects, so this has to be settled before it.
 | One overtone test allows 5 dB instead of 2 | Hard clipping at 4 times 48 kHz, 56 dB below the note. At 16 times it is within 1 dB | An inaudible difference |
 | In 2 of 69 filter rows some overtones are not compared | With every op-amp clipping, the wave never settles. 0.1% louder or 0.3 s longer moves them by up to 11 dB in ngspice too | They are unchecked there |
 | The output pins of the filter's gain chip stop at their ±15 V supply. The distortion's do not | A real chip's do. The model let them reach 900 V, and then the filter growled after the strings had stopped. The distortion recovers at once, and holding its pin raised false tones by 14 dB | Only a filter loud enough to clip changes |
-| The calculation may take 25 passes a sample, not 12, and stops at 0.3 mV | The filter's sweep needs up to 14 after a switch. 1 mV moved a quiet overtone 0.8 dB | Nothing |
+| The calculation may take 25 passes a sample, not 12, and stops at 0.3 mV, or once every curved part is within 2 microvolts of what the pass assumed | The filter's sweep needs up to 14 after a switch. 1 mV moved a quiet overtone 0.8 dB | Nothing |
+| A circuit's code is matched to it by its lists, not its name. Without a match, the general solver plays it | Then a changed circuit can never run old code. A test makes sure every circuit has its own at every usual sample rate, also with the rounding of Apple's processors | The sound is the same, but slower |
 | Zener pairs are written as one diode each way | The same curve, and both solvers stay stable | Nothing |
 | The bypass wiring of the overdrive has its own file | A resistor that can change costs time in all six | Two short files that must stay alike |
 | The filter's sweep circuit runs at the computer's own rate, the phaser's sweep 3000 times a second | Both move slowly | Nothing |
@@ -98,7 +101,6 @@ If the last column is empty, being wrong costs nothing you could hear or see.
 | pluginval runs at level 5 on GitHub, and ran at level 7 here | As in stage 1 | |
 | Several plan steps share one commit | They changed the same files | A bigger change to read |
 | `bench` fails a build when silence costs twice what playing does, not 1.2 times | Noise on a shared machine tripped it, and would have stopped the Windows build | A small rise goes unnoticed |
-| The guide inside the 0.2.0 downloads still says "about half of one core" | Rebuilding only to correct that text costs Mac time | The guide here is right |
 
 ## Known, and left as it is
 
