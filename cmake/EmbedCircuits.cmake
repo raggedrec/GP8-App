@@ -1,5 +1,5 @@
 # Writes the circuit files into a C++ header, so the app solves exactly the text ngspice reads. input_amp.cir becomes
-# circuits::kInputAmp, and models.lib becomes circuits::kModels.
+# circuits::kInputAmp, and models.lib becomes circuits::kModels. circuits::kAll lists every circuit.
 # Run as: cmake -DOUT=... -DDIR=... -P EmbedCircuits.cmake
 set(text "// Generated from circuits/. Do not edit.\n#pragma once\n#include <string_view>\n\nnamespace circuits {\n")
 file(GLOB files ${DIR}/*.cir ${DIR}/*.lib)
@@ -15,6 +15,11 @@ foreach(file IN LISTS files)
     endforeach()
     file(READ ${file} body)
     string(APPEND text "inline constexpr std::string_view ${name} = R\"cir(${body})cir\";\n")
+    if(file MATCHES "[.]cir$")
+        get_filename_component(plain ${file} NAME_WE)
+        string(APPEND list "    {\"${plain}\", ${name}},\n")
+    endif()
 endforeach()
+string(APPEND text "\nstruct Circuit {\n    std::string_view name, text;\n};\ninline constexpr Circuit kAll[] = {\n${list}};\n\n")
 string(APPEND text "}\n")
 file(WRITE ${OUT} "${text}")
