@@ -7,15 +7,16 @@
 #include <random>
 
 using Catch::Approx;
+using unit::Knobs;
 using unit::OverdriveKnobs;
 
 namespace {
-void checkNoClick(const OverdriveKnobs& from, const OverdriveKnobs& to) {
+void checkNoClick(const Knobs& from, const Knobs& to) {
     const auto note = sine(200, 0.1);
     Rig rig(from);
     rig.play(0.5, note);
     auto before = rig.play(0.1, note);
-    rig.unit.setKnobs(to);
+    rig.rack.setKnobs(to);
     auto during = rig.play(0.1, note);
     during.insert(during.begin(), before.back());
     rig.play(0.5, note);
@@ -29,24 +30,24 @@ bool allFinite(const std::vector<double>& x) {
 }  // namespace
 
 TEST_CASE("no click: TURBO") {
-    checkNoClick({true, 50, 50, false}, {true, 50, 50, true});
-    checkNoClick({true, 50, 50, true}, {true, 50, 50, false});
+    checkNoClick(only(OverdriveKnobs{true, 50, 50, false}), only(OverdriveKnobs{true, 50, 50, true}));
+    checkNoClick(only(OverdriveKnobs{true, 50, 50, true}), only(OverdriveKnobs{true, 50, 50, false}));
 }
 
 TEST_CASE("no click: effect on and off") {
     for (const bool turbo : {false, true}) {
         INFO("turbo " << turbo);
-        checkNoClick({true, 50, 50, turbo}, {false, 50, 50, turbo});
-        checkNoClick({false, 50, 50, turbo}, {true, 50, 50, turbo});
+        checkNoClick(only(OverdriveKnobs{true, 50, 50, turbo}), only(OverdriveKnobs{false, 50, 50, turbo}));
+        checkNoClick(only(OverdriveKnobs{false, 50, 50, turbo}), only(OverdriveKnobs{true, 50, 50, turbo}));
     }
 }
 
 TEST_CASE("no click: DRIVE and TONE") {
     for (const bool turbo : {false, true}) {
         INFO("turbo " << turbo);
-        checkNoClick({true, 50, 0, turbo}, {true, 50, 100, turbo});
-        checkNoClick({true, 50, 100, turbo}, {true, 50, 0, turbo});
-        checkNoClick({true, 0, 50, turbo}, {true, 100, 50, turbo});
+        checkNoClick(only(OverdriveKnobs{true, 50, 0, turbo}), only(OverdriveKnobs{true, 50, 100, turbo}));
+        checkNoClick(only(OverdriveKnobs{true, 50, 100, turbo}), only(OverdriveKnobs{true, 50, 0, turbo}));
+        checkNoClick(only(OverdriveKnobs{true, 0, 50, turbo}), only(OverdriveKnobs{true, 100, 50, turbo}));
     }
 }
 
@@ -54,10 +55,10 @@ TEST_CASE("no click: DRIVE and TONE") {
 TEST_CASE("DRIVE and TONE glide instead of jumping") {
     const auto glides = [](const OverdriveKnobs& to) {
         const auto note = sine(3000, kTestPeak);
-        Rig rig({true, 0, 0, false});
+        Rig rig(only(OverdriveKnobs{true, 0, 0, false}));
         rig.play(0.5, note);
         const double before = dbm(rig.play(0.003, note));
-        rig.unit.setKnobs(to);
+        rig.rack.setKnobs(only(to));
         const double early = dbm(rig.play(0.003, note));
         rig.play(0.5, note);
         const double after = dbm(rig.play(0.003, note));
@@ -70,16 +71,16 @@ TEST_CASE("DRIVE and TONE glide instead of jumping") {
 
 TEST_CASE("flicking TURBO faster than it can switch does not click") {
     const auto note = sine(200, 0.1);
-    Rig rig({true, 50, 50, false}, 48000.0, 64);  // 64 samples is 1.3 ms, and the switch takes 10
+    Rig rig(only(OverdriveKnobs{true, 50, 50, false}), 48000.0, 64);  // 64 samples is 1.3 ms, and the switch takes 10
     rig.play(0.5, note);
     const auto off = rig.play(0.1, note);
     std::vector<double> during{off.back()};
     for (int i = 0; i < 40; ++i) {
-        rig.unit.setKnobs({true, 50, 50, i % 2 == 0});
+        rig.rack.setKnobs(only(OverdriveKnobs{true, 50, 50, i % 2 == 0}));
         const auto part = rig.play(64.0 / 48000.0 * (1 + i % 3), note);
         during.insert(during.end(), part.begin(), part.end());
     }
-    rig.unit.setKnobs({true, 50, 50, true});
+    rig.rack.setKnobs(only(OverdriveKnobs{true, 50, 50, true}));
     rig.play(0.5, note);
     CHECK(largestStep(during) <= 1.5 * std::max(largestStep(off), largestStep(rig.play(0.1, note))));
 }
@@ -87,20 +88,20 @@ TEST_CASE("flicking TURBO faster than it can switch does not click") {
 TEST_CASE("sounds the same at any sample rate") {
     for (const double rate : {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0}) {
         INFO(rate);
-        Rig rig({true, 50, 100, true}, rate);
+        Rig rig(only(OverdriveKnobs{true, 50, 100, true}), rate);
         rig.play(0.5, sine(1000, kTestPeak));
         CHECK(dbm(rig.play(0.5, sine(1000, kTestPeak))) == Approx(-20.0).margin(0.5));
-        CHECK(rig.unit.latencySamples() / rate < 0.003);
+        CHECK(rig.rack.latencySamples() / rate < 0.003);
     }
 }
 
 TEST_CASE("sounds the same at any buffer size") {
     const auto play = [](int block) {
-        Rig rig({true, 50, 50, true}, 48000.0, 128);  // the host promises 128
+        Rig rig(only(OverdriveKnobs{true, 50, 50, true}), 48000.0, 128);  // the host promises 128
         rig.block = block;
         // Knobs and switches move mid-note, at a moment every buffer size can hit.
         auto out = rig.play(0.25, sine(196, 0.05));
-        rig.unit.setKnobs({true, 80, 90, false});
+        rig.rack.setKnobs(only(OverdriveKnobs{true, 80, 90, false}));
         const auto rest = rig.play(0.75, sine(196, 0.05));
         out.insert(out.end(), rest.begin(), rest.end());
         return out;
@@ -124,7 +125,7 @@ TEST_CASE("recovers from bad input") {
     const auto note = sine(1000, kTestPeak);
     for (const bool turbo : {false, true}) {
         INFO("turbo " << turbo);
-        Rig rig({true, 50, 100, turbo});
+        Rig rig(only(OverdriveKnobs{true, 50, 100, turbo}));
         rig.play(0.5, note);
         const double normal = dbm(rig.play(0.1, note));
         const auto bad = [&](auto&& signal) {
@@ -139,7 +140,7 @@ TEST_CASE("recovers from bad input") {
 }
 
 TEST_CASE("false tones stay 40 dB down") {
-    Rig rig({true, 50, 100, true});
+    Rig rig(only(OverdriveKnobs{true, 50, 100, true}));
     const auto note = sine(3517, 0.15);
     rig.play(0.5, note);
     constexpr int order = 16, size = 1 << order;
@@ -168,11 +169,11 @@ TEST_CASE("a chord at any INPUT LEVEL is solved from start to end") {
     for (const bool turbo : {false, true})
         for (const double levelDb : {0.0, 6.0, 12.0, 24.0}) {
             CAPTURE(turbo, levelDb);
-            Rig rig({true, 50, 100, turbo});
+            Rig rig(only(OverdriveKnobs{true, 50, 100, turbo}));
             const double gain = std::pow(10.0, levelDb / 20.0);
             const auto out = rig.play(1.0, [&](double t) { return gain * chord[static_cast<size_t>(std::lround(t * 48000.0))]; });
             CHECK(allFinite(out));
-            CHECK(rig.unit.unsolvedSamples() == 0);
+            CHECK(rig.rack.unsolvedSamples() == 0);
         }
 }
 
@@ -180,18 +181,69 @@ TEST_CASE("a chord at any INPUT LEVEL is solved from start to end") {
 TEST_CASE("a loud chord is solved while every control moves at random") {
     const auto chord = strummedChord(1.0, 48000.0);
     const auto playing = [&](double t) { return 4.0 * chord[static_cast<size_t>(std::lround(t * 48000.0)) % chord.size()]; };
-    Rig rig({true, 50, 50, false});
+    Rig rig(only(OverdriveKnobs{true, 50, 50, false}));
     std::minstd_rand random(1);
     const auto anywhere = [&random] { return static_cast<double>(random() % 101); };
     bool finite = true;
     for (int i = 0; i < 400; ++i) {
-        rig.unit.setKnobs({random() % 4 != 0, anywhere(), anywhere(), random() % 2 == 0});
+        rig.rack.setKnobs(only(OverdriveKnobs{random() % 4 != 0, anywhere(), anywhere(), random() % 2 == 0}));
         if (i % 40 == 39) {  // a music program stops and starts again
-            rig.unit.prepare(48000.0, 128);
-            rig.unit.setKnobs({true, anywhere(), anywhere(), random() % 2 == 0});
+            rig.rack.prepare(48000.0, 128);
+            rig.rack.setKnobs(only(OverdriveKnobs{true, anywhere(), anywhere(), random() % 2 == 0}));
         }
         finite = finite && allFinite(rig.play(0.02, playing));
-        REQUIRE(rig.unit.unsolvedSamples() == 0);
+        REQUIRE(rig.rack.unsolvedSamples() == 0);
     }
     CHECK(finite);
+}
+
+TEST_CASE("with every effect off it is as loud as the guitar") {
+    Rig rig(allOff());
+    for (const double hz : {80.0, 200.0, 1000.0, 5000.0, 10000.0}) {
+        INFO(hz);
+        rig.play(0.5, sine(hz, 0.1));
+        CHECK(toDb(rms(rig.play(0.1, sine(hz, 0.1))) / (0.1 / std::numbers::sqrt2)) == Approx(0.0).margin(0.3));
+    }
+}
+
+TEST_CASE("the bypass wiring never sleeps") {
+    struct Silent {
+        void reset() noexcept {}
+        double next(double) noexcept { return 0.0; }
+    } silent;
+    unit::Switched used, untouched;
+    for (auto* wiring : {&used, &untouched}) {
+        wiring->prepare(96000.0);
+        wiring->reset();
+        wiring->setOn(false, true);
+    }
+    double apart = 0.0;
+    for (int i = 0; i < 96000; ++i) {
+        const double in = 0.1 * std::sin(2.0 * std::numbers::pi * 40.0 * i / 96000.0);
+        if (i == 24000 || i == 48000)  // on, then off again
+            used.setOn(i == 24000, false);
+        const double a = used.next(in, silent), b = untouched.next(in, silent);
+        if (i > 48000 + 96000 * 0.011)  // the fade takes 10 ms
+            apart = std::max(apart, std::abs(a - b));
+    }
+    CHECK(apart < 1e-9);
+}
+
+// Effects do sleep. They have to wake as the real one stands with no sound, or their capacitors charge up in the note.
+TEST_CASE("switching in the middle of a note leaves no slow drift") {
+    const auto note = sine(40, 0.1);
+    for (const bool on : {true, false}) {
+        INFO("starts " << (on ? "on" : "off"));
+        Rig rig(only(OverdriveKnobs{on, 50, 0, false}));
+        rig.play(2.0, note);  // whole waves
+        rig.rack.setKnobs(only(OverdriveKnobs{!on, 50, 0, false}));
+        rig.play(0.025, note);
+        const auto after = rig.play(0.2, note);
+        double mean = 0.0, top = 0.0;
+        for (const double v : after) {
+            mean += v / static_cast<double>(after.size());
+            top = std::max(top, std::abs(v));
+        }
+        CHECK(std::abs(mean) / top < 0.01);
+    }
 }

@@ -49,13 +49,15 @@ TEST_CASE("more DRIVE always means more gain") {
 TEST_CASE("a knob glides at the rack's own speed") {
     KnobFilter knob;
     knob.prepare(3000.0, 0.022);
-    knob.snapTo(1.0);
-    CHECK(knob.next(1.0) == Approx(1.0));
-    double value = 0.0;
+    knob.set(1.0, true);
+    CHECK(knob.volts() == Approx(1.0));
+    CHECK_FALSE(knob.move());
+    knob.set(2.0, false);
     for (int i = 0; i < 66; ++i)  // 0.022 s
-        value = knob.next(2.0);
-    CHECK(value - 1.0 == Approx(0.632).epsilon(0.01));
+        CHECK(knob.move());
+    CHECK(knob.volts() - 1.0 == Approx(0.632).epsilon(0.01));
     for (int i = 0; i < 3000; ++i)
-        value = knob.next(2.0);
-    CHECK(value == Approx(2.0));
+        knob.move();
+    CHECK(knob.volts() == 2.0);
+    CHECK_FALSE(knob.move());  // it has arrived, so nothing needs working out again
 }

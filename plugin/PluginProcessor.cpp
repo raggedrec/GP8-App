@@ -54,9 +54,11 @@ bool RackProcessor::isBusesLayoutSupported(const BusesLayout& layout) const {
     return (in == mono && (out == mono || out == stereo)) || (in == stereo && out == stereo);
 }
 
-unit::OverdriveKnobs RackProcessor::knobs() const noexcept {
-    return {setting(odOn) > 0.5f, static_cast<double>(setting(odTone)), static_cast<double>(setting(odDrive)),
-            setting(odTurbo) > 0.5f};
+unit::Knobs RackProcessor::knobs() const noexcept {
+    unit::Knobs k;
+    k.overdrive = {setting(odOn) > 0.5f, static_cast<double>(setting(odTone)), static_cast<double>(setting(odDrive)),
+                   setting(odTurbo) > 0.5f};
+    return k;
 }
 
 float RackProcessor::inputGain() const noexcept { return juce::Decibels::decibelsToGain(setting(inputLevel)); }

@@ -269,9 +269,9 @@ TEST_CASE("a project reopens with exactly the same settings") {
 
 TEST_CASE("tells the host how late it is") {
     Host host;
-    unit::OverdriveUnit unit;
-    unit.prepare(kRate, kBlock);
-    CHECK(host.rack.getLatencySamples() == unit.latencySamples());
+    unit::Rack rack;
+    rack.prepare(kRate, kBlock);
+    CHECK(host.rack.getLatencySamples() == rack.latencySamples());
 }
 
 TEST_CASE("the meter shows the level after INPUT LEVEL, and falls 20 dB per second") {

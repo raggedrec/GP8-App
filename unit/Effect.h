@@ -1,0 +1,87 @@
+// What the effects have in common: circuits that sleep, switches that fade, and the wiring around each effect.
+//
+// Every effect is a class with these functions. The rack calls them directly.
+//   void prepare(double rate, double knobUpdatesPerSecond);  the only one that allocates
+//   void reset() noexcept;                                   the state it settles in with no sound
+//   void setKnobs(const XKnobs& knobs, bool jump) noexcept;  glides there, or jumps
+//   void updateKnobs() noexcept;                             one step of the glide
+//   double next(double volts) noexcept;
+//   std::uint64_t unsolved() const noexcept;                 how often the calculation has had to give up
+#pragma once
+
+#include "CircuitText.h"
+#include "engine/Solver.h"
+
+#include <algorithm>
+#include <cmath>
+#include <string_view>
+
+namespace unit {
+
+// A switch that takes kSwitchSeconds to go from 0 to 1.
+class Fader {
+public:
+    void prepare(double rate);
+    void set(bool on, bool jump) noexcept;
+    void move() noexcept {
+        position = target > position ? std::min(target, position + step) : std::max(target, position - step);
+    }
+    double weight() const noexcept { return position * position * (3.0 - 2.0 * position); }
+    bool atZero() const noexcept { return position <= 0.0 && target <= 0.0; }
+    bool atOne() const noexcept { return position >= 1.0 && target >= 1.0; }
+
+private:
+    double position = 0.0, target = 0.0, step = 1.0;
+};
+
+// One circuit file. It can sleep while nobody hears it, and starts from its settled state when it is needed again.
+class Circuit {
+public:
+    explicit Circuit(std::string_view text);
+
+    void prepare(double rate) { solver.prepare(rate); }
+    int param(std::string_view name) const { return solver.param(name); }
+    void set(int param, double value) noexcept { solver.setParam(param, value); }
+    void sleep() noexcept { awake = false; }
+    double next(double volts) noexcept;
+    double nodeVoltage(std::string_view name) const { return solver.nodeVoltage(name); }
+    std::uint64_t unsolved() const noexcept { return solver.stats().unsolved; }
+
+private:
+    engine::Solver solver;
+    bool awake = false;
+};
+
+// The rack has no true bypass. With an effect off, the sound still passes a switch and two capacitors. That wiring runs
+// all the time, as the capacitors hold a charge. The effect itself only runs while it can be heard.
+class Switched {
+public:
+    explicit Switched(std::string_view wiringText = circuits::kBypass);
+
+    void prepare(double rate);
+    void reset() noexcept;
+    void setOn(bool on, bool jump) noexcept { fader.set(on, jump); }
+    std::uint64_t unsolved() const noexcept { return wiring.unsolved(); }
+
+    template <typename Effect>
+    double next(double volts, Effect& effect) noexcept {
+        fader.move();
+        const double bypassed = wiring.next(volts);
+        if (fader.atZero()) {
+            awake = false;
+            return bypassed;
+        }
+        if (!awake) {
+            effect.reset();
+            awake = true;
+        }
+        return bypassed + fader.weight() * (effect.next(volts) - bypassed);
+    }
+
+private:
+    Circuit wiring;
+    Fader fader;
+    bool awake = false;
+};
+
+}  // namespace unit

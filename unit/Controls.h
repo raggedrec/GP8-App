@@ -18,11 +18,12 @@ double driveOhms(double driveVolts, double trimAmps);  // the value for drive_oh
 class KnobFilter {
 public:
     void prepare(double updatesPerSecond, double seconds);
-    void snapTo(double volts) { value = volts; }
-    double next(double targetVolts) { return value += (targetVolts - value) * step; }
+    void set(double volts, bool jump) noexcept;  // where it is heading
+    bool move() noexcept;                        // one step. False once it has arrived
+    double volts() const noexcept { return value; }
 
 private:
-    double value = 0.0, step = 1.0;
+    double value = 0.0, target = 0.0, step = 1.0;
 };
 
 }  // namespace unit

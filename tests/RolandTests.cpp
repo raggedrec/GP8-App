@@ -9,7 +9,7 @@ using Catch::Approx;
 
 namespace {
 double level(const unit::OverdriveKnobs& knobs) {
-    Rig rig(knobs);
+    Rig rig(only(knobs));
     rig.play(0.5, sine(1000, kTestPeak));
     return dbm(rig.play(0.5, sine(1000, kTestPeak)));
 }
@@ -32,7 +32,7 @@ TEST_CASE("Roland: with the effect off, the unit is as loud as the guitar") {
 }
 
 TEST_CASE("Roland: overdrive waveform") {
-    Rig rig({true, 50, 100, true});
+    Rig rig(only({true, 50, 100, true}));
     const auto square = [](double t) { return std::fmod(t * 200.0, 1.0) < 0.5 ? 0.06 : -0.06; };
     rig.play(0.5, square);
     const auto wave = rig.play(0.01, square);  // two cycles of 240 samples
@@ -41,11 +41,10 @@ TEST_CASE("Roland: overdrive waveform") {
     CHECK(top - bottom == Approx(1.0).margin(0.15));  // the height on Roland's drawing
     CHECK(std::abs(top + bottom) < 0.08);             // "balanced"
 
-    // The flat tops sag towards the middle, as drawn. Find where one ends: the last sample before it falls through 0.
+    // Each top slopes down before it ends, as drawn: by 32% of its height. It ends at the spike where the input turns,
+    // which is 240 samples after the one before.
     const auto peak = std::max_element(wave.begin(), wave.begin() + 240);
     const auto fall = std::find_if(peak, wave.end(), [](double v) { return v < 0.0; });
-    REQUIRE(fall - wave.begin() > 10);
-    const double endOfTop = *(fall - 5);
-    CHECK(endOfTop > 0.0);
-    CHECK(endOfTop < 0.95 * top);
+    REQUIRE(fall - wave.begin() > 15);
+    CHECK(1.0 - *(fall - 12) / top == Approx(0.32).margin(0.06));
 }

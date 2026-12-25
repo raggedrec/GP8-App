@@ -30,4 +30,20 @@ void KnobFilter::prepare(double updatesPerSecond, double seconds) {
     step = 1.0 - std::exp(-1.0 / (updatesPerSecond * seconds));
 }
 
+void KnobFilter::set(double volts, bool jump) noexcept {
+    target = volts;
+    if (jump)
+        value = volts;
+}
+
+bool KnobFilter::move() noexcept {
+    constexpr double closeEnough = 1e-6;  // volts, of 5
+    if (value == target)
+        return false;
+    value += (target - value) * step;
+    if (std::abs(target - value) < closeEnough)
+        value = target;
+    return true;
+}
+
 }  // namespace unit
