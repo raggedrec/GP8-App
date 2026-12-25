@@ -1,0 +1,10 @@
+.param wet=0
+VW w 0 {wet}
+RQ49 w c 60
+R420 c n 220k
+C201 in d 0.1u
+R415 d n 220k
+X81a 0 n out opamp
+R414 out n 220k
+R413 out e 100k
+C198 e n 330p

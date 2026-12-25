@@ -1,0 +1,8 @@
+.param echo=0
+VE e 0 {echo}
+RQ48 e c 60
+R531 c n 220k
+C249 in d 1u
+R522 d n 220k
+X79b 0 n out opamp
+R529 out n 220k

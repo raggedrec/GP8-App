@@ -1,0 +1,27 @@
+.param squeeze=0.05 back=0
+C243 in s1 0.1u
+R519 s1 0 1meg
+RQ46 s1 s2 60
+R518 s2 0 1meg
+C242 s2 s3 0.1u
+R386 s3 n 100k
+VB back 0 {back}
+C244 back f1 1u
+R520 f1 0 1meg
+RQ47 f1 f2 60
+R523 f2 0 1meg
+C250 f2 f3 0.047u
+R390 f3 n 100k
+V25 v25 0 2.5
+R388 v25 n 120.4k
+X77b v25 n out opamp
+R389 n m 47k
+R393 m out 47k
+C191 m 0 47u
+C190 n out 33p
+RD45 out zz 50
+D45 zz n Z43PAIR
+D46 n zz Z43PAIR
+C248 out g1 10u
+R394 g1 g2 28.8k
+X78a g2 n amp gain={squeeze} most=140u

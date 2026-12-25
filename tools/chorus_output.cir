@@ -1,0 +1,18 @@
+* The filter after each of the chorus's two converters, with its transistors. The app solves it ahead of time, in
+* unit/ExactFilter.cpp.
+VP p15 0 15
+VM m15 0 -15
+C311 in a0 1u
+R600 a0 0 330k
+R599 a0 a1 10k
+C310 a1 e1 0.0018u
+R598 a1 b1 10k
+C309 b1 0 0.001u
+Q59 p15 b1 e1 C2458
+R597 e1 m15 10k
+R596 e1 a2 10k
+C308 a2 out 0.0047u
+R595 a2 b2 10k
+C307 b2 0 150p
+Q57 m15 b2 out A1335
+R594 out p15 10k

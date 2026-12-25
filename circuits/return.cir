@@ -1,0 +1,8 @@
+R1 in a 10k
+C5 a p 0.047u
+R2 p 0 1meg
+X1a p n out opamp
+R4 out n 100k
+C7 out n 10p
+R3 n b 22k
+C6 b 0 1u

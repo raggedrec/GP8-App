@@ -1,0 +1,21 @@
+* The filter before both converters, with its transistors. The app solves it ahead of time, in unit/ExactFilter.cpp.
+VP p15 0 15
+VM m15 0 -15
+R382 in a1 10k
+C184 a1 e1 0.0022u
+R383 a1 b1 10k
+C185 b1 0 0.0012u
+Q40 p15 b1 e1 C2458
+R384 e1 m15 10k
+R503 e1 a2 10k
+C238 a2 e2 0.0033u
+R504 a2 b2 10k
+C232 b2 0 220p
+Q43 m15 b2 e2 A1335
+R512 p15 e2 10k
+R513 e2 a3 10k
+C239 a3 out 0.0082u
+R514 a3 b3 10k
+C240 b3 0 100p
+Q44 p15 b3 out C2458
+R515 out m15 10k

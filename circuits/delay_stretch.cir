@@ -1,0 +1,11 @@
+.param stretch=0.05
+VP p15 0 15
+C246 in g1 10u
+R396 g1 g2 18.8k
+X78b g2 n amp gain={stretch} most=140u
+V25 v25 0 2.5
+X79a v25 n out opamp
+R525 out n 100k
+R526 n hv 100k
+R528 p15 hv 12k
+R527 hv 0 3.3k

@@ -91,7 +91,8 @@ memory. Two outputs, each with its own sample and hold. 50 kHz (Roland's specifi
 
 - **IC80, M5207L.** 81a → C196 1u → R410 10K → pin 7, pin 9 → left. 81b → C195 1u → R409 10K → pin 4, pin 2 → right.
   **MASTER VOLUME** (4) R403 47K, R401 12K gnd → pins 3 and 8.
-- **3a** (left): R38 22K, feedback R36 5.6K, and IC80's current straight into (−). **3b** (right): R41, R39.
+- **3a** (left): pin 9 → R38 22K → 3a(−), feedback R36 5.6K, (+) gnd. **3b** (right): pin 2 → R41, R39. The chip puts out a
+  current, so R38 changes nothing until its pin runs out of room.
 - **OUTPUT**: 3a → R37 1K → C32 10u → C31 10u → R46 100K gnd → R35 1K → jack. The right side is the same.
 - **LINE OUT**: 3a → R18 27K → R19 27K → 2a(+), C19 0.0015u across both, their middle → R17 5.6K → C20 0.068u gnd.
   2a(−): feedback R11 47K ∥ C12 0.001u; R8 22K → C11 0.1u gnd; R7 22K → C10 0.0047u gnd. Out → R16 1K → C21 10u → C24 10u →
@@ -151,18 +152,22 @@ its figures: [owner's manual](http://cdn.roland.com/assets/media/pdf/RCE-10_OM.p
 The first column is what those names mean on any other box. The second is not. DEPTH 100 at 5 ms then gives the chorus a pitch
 shift of 7 cents and the vibrato one of 80.
 
+**A converter's output stands still between two readings.** That makes high notes quieter: 2.2 dB at 12 kHz in the delay. The
+stretch after it turns every decibel into two, so the echo loses 4.4 dB there, which the peaks of the steep filters mostly
+make up for.
+
 ## What ngspice said
 
 | Check | Result | Against |
 |---|---|---|
 | Everything off, MASTER VOLUME 70, 1 kHz | −0.3 dB | Roland: −20 dBm in gives −20 dBm out |
 | The same, 40 Hz | −1.8 dB, and flat within 0.4 dB from 100 Hz to 18 kHz | |
-| Echo, 40 Hz to 12 kHz | −2.7 dB at 40 Hz, +0.9 dB at 6 kHz, +0.3 dB at 12 kHz | Roland: +0 / −3 dB |
-| Chorus, 40 Hz to 15 kHz | −2.5 dB at 40 Hz, +0.7 dB at 6 and at 15 kHz | Roland: +0 / −3 dB |
-| Echo at E.LEVEL 100 | +1.6 dB against the direct sound | Roland: equal |
-| Chorus at E.LEVEL 70 | −0.9 dB | Roland: equal |
+| Echo, 40 Hz to 12 kHz | −2.5 dB at 40 Hz, +0.4 dB at 6 kHz, −1.8 dB at 12 kHz | Roland: +0 / −3 dB |
+| Chorus, 40 Hz to 15 kHz | −2.5 dB at 40 Hz, +0.4 dB at 6 kHz, −0.6 dB at 15 kHz | Roland: +0 / −3 dB |
+| Echo at E.LEVEL 100 | +1.7 dB against the direct sound | Roland: equal |
+| Chorus at E.LEVEL 70 | −0.8 dB | Roland: equal |
 | 1 kHz at +6 dBm into RETURN | Clips at both ends, evenly around 2.50 V, with VR8 and VR9 at 24.5K | Roland: symmetrical, service notes page 9 |
-| Chorus F.BACK 100, once round the loop | −0.2 dB at most, near 5 kHz, with VR10 at 7K. Passes 0 dB at 7.5K | Roland: just before it howls |
-| Delay F.BACK 42, 50, 60, 100 | Each repeat 27, 18, 10 and 3.8 dB quieter | |
+| Chorus F.BACK 100, once round the loop | −0.2 dB at most, near 800 Hz, with VR10 at 7.2K. 300 ohm more add 0.12 dB | Roland: just before it howls |
+| Delay F.BACK 42, 50, 60, 100 | Each repeat 27, 17.6, 9.7 and 3.6 dB quieter | |
 | LINE OUT against OUTPUT | +3.9 dB at 40 Hz, −2.0 at 300, +1.0 at 1 kHz, +8.1 at 3 kHz, +5.4 at 10 kHz | Hand calculation of the same parts |
-| Followers as perfect ones instead of transistors | 0.12 dB apart at most below the converter's limit. Overtones that differ are 58 dB or more under the note | |
+| Followers that never bend the sound, instead of transistors | 0.2 dB apart at most from 40 Hz to 15 kHz, with 18.1 ohm and the base current counted. Overtones that differ are 58 dB or more under the note | |
