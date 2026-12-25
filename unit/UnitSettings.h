@@ -41,6 +41,12 @@ inline constexpr double kToneKnobSeconds = 0.0221;     // Derived: 4.7K x 4.7 uF
 inline constexpr double kDriveKnobSeconds = 0.0074;    // Derived: the same, loaded by R314 and R317, page 12
 inline constexpr double kSwitchSeconds = 0.010;        // Derived: 1M x 0.01 uF on each JFET switch, page 12
 
+// How long an effect that follows your playing runs unheard after it is switched on, before it fades in. In the rack it
+// runs all the time. Shorter, and some notes swell or chirp as it comes in.
+inline constexpr double kFilterListenSeconds = 0.020;      // Our choice. Its level detector never stops, so this is short
+inline constexpr double kCompressorListenSeconds = 0.020;  // Our choice
+inline constexpr double kPhaserListenSeconds = 0.070;      // Our choice: the NE572 takes this long with RESONANCE at 100
+
 // Between the computer and the rack.
 inline constexpr double kVoltsAtFullScale = 4.36;      // Our choice: a full-scale sample is a +12 dBu peak
 inline constexpr double kMasterUnity = 70.0;           // Published: -20 dBm in gives -20 dBm out at MASTER VOLUME 70

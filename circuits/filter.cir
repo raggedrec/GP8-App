@@ -1,13 +1,7 @@
 .param sweep=-0.3 q=0.2
 VP p15 0 15
 VM m15 0 -15
-C58 in a 1u
-R243 a s 4.7k
-C59 a s1 0.0015u
-R244 s1 s 22k
-R109 s F 22k
-X45b 0 s F opamp
-C60 F f1 10u
+C60 in f1 10u
 R108 f1 t 10k
 R107 lp t 10k
 R105 q1 t 22k
@@ -15,10 +9,14 @@ R104 t hp 10k
 X45a 0 t hp opamp
 R106 hp h1 10k
 X46a h1 h2 amp gain={sweep} most=1.15m
+DH1 h2 p15 PIN
+DH2 m15 h2 PIN
 C61 h2 bp 0.0047u
 X47a 0 h2 bp opamp
 R115 bp b1 10k
 X46b b1 b2 amp gain={sweep} most=1.15m
+DB1 b2 p15 PIN
+DB2 m15 b2 PIN
 C63 b2 lp 0.0047u
 X47b 0 b2 lp opamp
 R252 bp q1 82k

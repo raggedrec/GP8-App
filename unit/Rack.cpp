@@ -1,6 +1,7 @@
 #include "unit/Rack.h"
 
 #include "CircuitText.h"
+#include "unit/UnitSettings.h"
 
 namespace unit {
 
@@ -39,10 +40,12 @@ void Rack::prepare(double sampleRate, int maxBlock) {
     distortion.prepare(full, knobUpdates);
     phaser.prepare(full, knobUpdates);
     equalizer.prepare(half, knobUpdates);
-    for (auto* s : {&filterSwitch, &compressorSwitch, &equalizerSwitch})
-        s->prepare(half);
-    for (auto* s : {&overdriveSwitch, &distortionSwitch, &phaserSwitch})
-        s->prepare(full);
+    filterSwitch.prepare(half, kFilterListenSeconds);
+    compressorSwitch.prepare(half, kCompressorListenSeconds);
+    overdriveSwitch.prepare(full);
+    distortionSwitch.prepare(full);
+    phaserSwitch.prepare(full, kPhaserListenSeconds);
+    equalizerSwitch.prepare(half);
     reset();
 }
 

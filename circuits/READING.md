@@ -473,6 +473,9 @@ pins, which are in `unit/Controls.cpp`. If you change one, change it there and i
 | Equalizer off, `C2` | C230 | 1 µF | 15 | 1 µF | 1 µF |
 | Equalizer off, `R3` | R501 | 470K | 15 | 470K | 470K |
 
+`filter_input.cir` and `filter.cir` are one circuit on the board, cut at the output of op-amp 45b, which nothing after it
+can move. The level detector starts there too, and it has to run while the filter is off.
+
 C149, R307, R299, R305, R306, C145, C88, R154 and R155 are shared by both overdrive circuits and appear in both files.
 
 `bypass.cir` is the wiring the sound still passes through while an effect is off. It is the same six times over, except that the
@@ -489,6 +492,7 @@ of the effect's own circuit.
 | `X4b` | Op-amp IC4b, µPC4570HA | Gain 100,000. Its output stops at 13.5 V either way: typical in NEC's data sheet, from ±15 V supplies. For ngspice also its 15 MHz and 7 V per microsecond |
 | `X45a` to `X62b` in the filter | Op-amps IC45, 47, 48, 61, 62 and 63, µPC4570HA | As `X4b` |
 | `X46a`, `X46b` | The two halves of IC46, M5207L, which open and close the filter. See `sweepGain` in `unit/Controls.cpp` | Mitsubishi datasheet |
+| `DH1`, `DH2`, `DB1`, `DB2`, `PIN` model | What stops the output pins of IC46, the filter's gain chip: no pin of a chip can go past the ±15 V that feeds it by more than a diode's 0.7 V. Without them the model let these pins reach 900 V when the op-amp after them clipped, and the filter growled for seconds after the strings had stopped | **Estimate** of a general rule for chips. Not a part on the board |
 | `X60a`, `X60b` | The two halves of IC60, M5241L: Q and SENS | As `X1` and `X2` below |
 | `R64a`, `R64b` | IC64, a 4066 electronic switch that chooses UP or DOWN. 100 ohm while on | Typical. Not critical: in series with 2.2K and 47K |
 | `D9`, `D10`, `RD9` | A pair of RD2.0ESB2 zeners back to back. Current passes one backwards and the other forwards, so the pair is written as one diode each way that does both (`Z20PAIR`), with 300 ohm. The same curve as separate zeners from 0.1 µA up | NEC's curve for one: 0.55 V at 1 µA, 1.13 V at 100 µA, 1.62 V at 1 mA |

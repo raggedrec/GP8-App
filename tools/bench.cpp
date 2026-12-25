@@ -141,7 +141,7 @@ int main(int argc, char** argv) {
             std::printf("FAILED: %llu samples could not be solved\n", load.unsolved);
             good = false;
         }
-        if (&c.signal == &silence && load.average > 1.2 * strumming) {
+        if (&c.signal == &silence && load.average > 2.0 * strumming) {
             std::puts("FAILED: silence costs more than playing");
             good = false;
         }

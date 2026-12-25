@@ -7,6 +7,7 @@
 //   void updateKnobs() noexcept;                             one step of the glide
 //   double next(double volts) noexcept;
 //   std::uint64_t unsolved() const noexcept;                 how often the calculation has had to give up
+//   void listen(double volts) noexcept;                      only the filter: runs instead of next() while it is off
 #pragma once
 
 #include "CircuitText.h"
@@ -45,12 +46,16 @@ public:
     int node(std::string_view name) const { return solver.node(name); }
     void set(int param, double value) noexcept { solver.setParam(param, value); }
     void sleep() noexcept { awake = false; }
-    double next(double volts) noexcept;
+    // "restingVolts" is what the input sits at when nothing is played. It counts only when the circuit wakes up.
+    double next(double volts, double restingVolts = 0.0) noexcept;
+    double resting() const noexcept { return rest; }  // what "out" sat at when the circuit woke up
     double nodeVoltage(int node) const noexcept { return solver.nodeVoltage(node); }  // as of the last sample
     std::uint64_t unsolved() const noexcept { return solver.stats().unsolved; }
 
 private:
     engine::Solver solver;
+    int out;
+    double rest = 0.0;
     bool awake = false;
 };
 
@@ -60,29 +65,42 @@ class Switched {
 public:
     explicit Switched(std::string_view wiringText = circuits::kBypass);
 
-    void prepare(double rate);
+    // A circuit that follows how loud you play needs a moment to hear it. In the rack it listens all the time. Here it
+    // sleeps while it is off, so when it is switched on it first runs unheard for "listenSeconds".
+    void prepare(double rate, double listenSeconds = 0.0);
     void reset() noexcept;
     void setOn(bool on, bool jump) noexcept { fader.set(on, jump); }
     std::uint64_t unsolved() const noexcept { return wiring.unsolved(); }
 
     template <typename Effect>
     double next(double volts, Effect& effect) noexcept {
-        fader.move();
         const double bypassed = wiring.next(volts);
+        constexpr bool listens = requires { effect.listen(volts); };
         if (fader.atZero()) {
             awake = false;
+            if constexpr (listens)
+                effect.listen(volts);
             return bypassed;
         }
         if (!awake) {
-            effect.reset();
+            if constexpr (!listens)
+                effect.reset();
             awake = true;
+            unheard = fader.atOne() ? 0 : listenSamples;
         }
-        return bypassed + fader.weight() * (effect.next(volts) - bypassed);
+        const double effected = effect.next(volts);
+        if (unheard > 0) {
+            --unheard;
+            return bypassed;
+        }
+        fader.move();
+        return bypassed + fader.weight() * (effected - bypassed);
     }
 
 private:
     Circuit wiring;
     Fader fader;
+    int listenSamples = 0, unheard = 0;
     bool awake = false;
 };
 

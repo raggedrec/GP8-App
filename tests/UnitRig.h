@@ -78,6 +78,12 @@ inline auto sine(double hz, double peak) {
 inline constexpr double kTestPeak = 1.0954e-3;  // a sine at -60 dBm
 inline double dbm(const std::vector<double>& volts) { return toDb(rms(volts) / 0.7746); }
 
+// The same knobs with every effect switched off.
+inline unit::Knobs switchedOff(unit::Knobs k) {
+    k.filter.on = k.compressor.on = k.overdrive.on = k.distortion.on = k.phaser.on = k.equalizer.on = false;
+    return k;
+}
+
 inline bool allFinite(const std::vector<double>& x) {
     return std::all_of(x.begin(), x.end(), [](double v) { return std::isfinite(v); });
 }

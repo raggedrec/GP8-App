@@ -95,6 +95,8 @@ Please also note anything that crackles, clicks or feels late under your fingers
 
 With all six effects on, expect about half of one processor core. Most sounds use two to four effects and take less. The phaser alone takes about a fifth. An effect that is off takes almost nothing.
 
+Set your interface to 44.1 or 48 kHz. At 96 kHz the calculation has more to do, and with everything on it can fall behind.
+
 If you hear crackling, choose a 256-sample buffer first. If that does not help, tell me which computer you use and which effects were on.
 
 ## 6. What is measured and what is a guess

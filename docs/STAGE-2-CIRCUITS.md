@@ -168,6 +168,13 @@ pin 3. Stage 1 missed two things that its datasheet does give:
 **M5207L**, the "1 V" type (inverts). Output current = −0.5 × max(0, (Vc − 0.04) / 0.96) × input current. Overloads at
 about ±1.15 mA.
 
+**A chip's output pin** cannot go more than about 0.7 V past the ±15 V that feeds it (**estimate**, a general rule for
+chips). In the circuit files two diodes to the supplies do that, on the pins where a clipping op-amp would otherwise let
+the current push on: both halves of IC46. Without them the filter growled for up to 5 seconds after a loud chord was
+muted. ngspice did the same with the same file, so only a limit in the file cures it. IC53 in the distortion passes its
+supply too, at the peak of a very loud note, but it comes back at once. Holding it changes the sound by 0.2 dB at most and
+raises the false tones by 14 dB, so it is left alone. The other chips never get that far.
+
 **µPC1252H2** (inverts; the op-amp after it inverts back). Gain in dB = (pin 2 − pin 3) / 5.9 mV. Overloads when input ×
 (1 + gain) passes 2.25 mA in the compressor and 4.67 mA in the distortion.
 

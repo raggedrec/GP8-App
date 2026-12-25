@@ -57,11 +57,125 @@ void checkNoClickBothWays(const EffectKnobs& a, const EffectKnobs& b) {
     checkNoClick(only(a), only(b));
     checkNoClick(only(b), only(a));
 }
+
+// Switches an effect on under low, middle and high notes, soft and hard. The rack's own circuits listen all the time, so
+// nothing may swell or chirp while one of them comes in.
+template <typename EffectKnobs>
+void checkComesInCleanly(EffectKnobs knobs) {
+    knobs.on = true;
+    const auto on = only(knobs);
+    for (const double hz : {82.0, 150.0, 330.0, 660.0})
+        for (const double peak : {0.02, 0.1, 0.4}) {
+            CAPTURE(hz, peak);
+            const auto note = sine(hz, peak);
+            Rig rig(switchedOff(on));
+            rig.play(0.2, note);
+            const auto before = rig.play(0.1, note);
+            rig.rack.setKnobs(on);
+            auto during = rig.play(0.15, note);
+            during.insert(during.begin(), before.back());
+            Rig always(on);
+            always.play(0.45, note);
+            const auto after = always.play(0.1, note);
+            CHECK(largestStep(during) <= 1.5 * std::max(largestStep(before), largestStep(after)));
+        }
+}
+
 double anywhere(std::minstd_rand& random) { return static_cast<double>(random() % 101); }
 
 }  // namespace
 
+// ------------------------------------------------------------------------------------------------------- Every effect
+
+TEST_CASE("comes in cleanly during a note: DYNAMIC FILTER") {
+    checkComesInCleanly(FilterKnobs{true, 50, 50, 50, true});
+    checkComesInCleanly(FilterKnobs{true, 50, 50, 50, false});
+    checkComesInCleanly(FilterKnobs{true, 93, 41, 44, true});
+}
+TEST_CASE("comes in cleanly during a note: COMPRESSOR") {
+    checkComesInCleanly(CompressorKnobs{true, 50, 50});
+    checkComesInCleanly(CompressorKnobs{true, 0, 100});
+}
+TEST_CASE("comes in cleanly during a note: DISTORTION") { checkComesInCleanly(DistortionKnobs{true, 50, 100}); }
+TEST_CASE("comes in cleanly during a note: PHASER") {
+    checkComesInCleanly(PhaserKnobs{true, 50, 50, 50});
+    checkComesInCleanly(PhaserKnobs{true, 50, 50, 100});
+}
+TEST_CASE("comes in cleanly during a note: EQUALIZER") {
+    checkComesInCleanly(EqualizerKnobs{true, 0, 0, 0, 100});
+    checkComesInCleanly(EqualizerKnobs{true, 50, 50, 50, 100});
+}
+
+TEST_CASE("every effect comes in without a sound when nothing is played") {
+    const std::vector<std::pair<const char*, unit::Knobs>> all{
+        {"filter", only(FilterKnobs{true, 100, 100, 100, true})},
+        {"filter, DOWN", only(FilterKnobs{true, 100, 100, 100, false})},
+        {"compressor", only(CompressorKnobs{true, 50, 100})},
+        {"Turbo ON", only(unit::OverdriveKnobs{true, 100, 100, true})},
+        {"Turbo OFF", only(unit::OverdriveKnobs{true, 100, 100, false})},
+        {"distortion", only(DistortionKnobs{true, 100, 100})},
+        {"phaser", only(PhaserKnobs{true, 100, 100, 100})},
+        {"equalizer, flat", only(EqualizerKnobs{true, 0, 0, 0, 100})},
+        {"equalizer, all up", only(EqualizerKnobs{true, 50, 50, 50, 100})}};
+    const auto loudest = [](const std::vector<double>& x) {
+        return std::max(std::abs(*std::min_element(x.begin(), x.end())), std::abs(*std::max_element(x.begin(), x.end())));
+    };
+    const auto silence = [](double) { return 0.0; };
+    for (const auto& [name, knobs] : all) {
+        INFO(name);
+        Rig already(knobs);  // as when a song opens with it on
+        CHECK(loudest(already.play(0.2, silence)) < 1e-4);
+        Rig rig(switchedOff(knobs));
+        rig.play(0.1, silence);
+        rig.rack.setKnobs(knobs);
+        CHECK(loudest(rig.play(0.2, silence)) < 1e-4);
+    }
+}
+
+// The voltages of the pins where the filter's gain chips push their current out. No part in the rack can take one past the
+// 15 V that feeds the chip by more than a diode's 0.7 V, and a model that lets it takes seconds to come back.
+TEST_CASE("no chip's output leaves its supply in the filter, however hard the note") {
+    constexpr double rate = 96000.0;
+    const auto chord = strummedChord(1.0, rate);
+    const auto net = engine::parseNetlist(circuits::kFilter, circuits::kModels);
+    for (const double sweep : {-0.5, -0.1, -0.02})
+        for (const double q : {0.0, 50.0, 100.0}) {
+            CAPTURE(sweep, q);
+            unit::Circuit circuit(circuits::kFilter);
+            circuit.prepare(rate);
+            circuit.set(circuit.param("sweep"), sweep);
+            circuit.set(circuit.param("q"), unit::filterGains(0.0, unit::filterQVolts(q)).q);
+            double highest = 0.0;
+            for (const double v : chord) {
+                circuit.next(std::clamp(20.0 * v, -13.5, 13.5));
+                for (const auto& part : net.elements)
+                    if (part.kind == 'A')
+                        highest = std::max(highest, std::abs(circuit.nodeVoltage(part.nodes[1])));
+            }
+            CHECK(highest < 16.0);
+            CHECK(circuit.unsolved() == 0);
+        }
+}
+
 // ------------------------------------------------------------------------------------------------------ Dynamic Filter
+
+// A strum that peaks at -9 on the meter, then a hand on the strings, at 40 different moments.
+TEST_CASE("the filter falls silent when the strings do") {
+    const auto chord = strummedChord(1.0, 48000.0);
+    const double gain = unit::kVoltsAtFullScale * std::pow(10.0, -9.0 / 20.0) /
+                        std::abs(*std::max_element(chord.begin(), chord.end(),
+                                                   [](double a, double b) { return std::abs(a) < std::abs(b); }));
+    for (const auto& [sens, cutoff, q] : {std::array{50.0, 50.0, 50.0}, {50.0, 50.0, 70.0}, {100.0, 50.0, 80.0},
+                                          {50.0, 50.0, 100.0}, {100.0, 100.0, 100.0}})
+        for (int cut = 0; cut < 40; ++cut) {
+            CAPTURE(sens, cutoff, q, cut);
+            Rig rig(only(FilterKnobs{true, sens, cutoff, q, true}));
+            size_t n = 0;
+            rig.play(0.2 + 0.013 * cut, [&](double) { return gain * chord[n++ % chord.size()]; });
+            rig.play(0.2, [](double) { return 0.0; });
+            CHECK(rms(rig.play(0.05, [](double) { return 0.0; })) < 0.002);
+        }
+}
 
 TEST_CASE("no click: DYNAMIC FILTER") {
     const FilterKnobs middle{true, 50, 50, 50, true};

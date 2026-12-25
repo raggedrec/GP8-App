@@ -103,8 +103,8 @@ def sweep_gain(volts):
 def filter_circuit(sens, cutoff, q, direction):
     q_gain, sens_gain = filter_chip_gains(sens, q)
     switches = (100, 1e9) if direction == "UP" else (1e9, 100)
-    return [Circuit("filter.cir", {"q": q_gain, "sweep": sweep_gain("[sweep.out]")}, {
-        "envelope": Side("filter_envelope.cir", {"sens": sens_gain}, "[F]"),
+    return [Circuit("filter_input.cir"), Circuit("filter.cir", {"q": q_gain, "sweep": sweep_gain("[sweep.out]")}, {
+        "envelope": Side("filter_envelope.cir", {"sens": sens_gain}, "[in]"),
         "smoothing": Side("filter_smoothing.cir", {}, "min(13.5,5*abs([envelope.out]))"),
         "sweep": Side("filter_sweep.cir", {"cutoff": 5 * (1 - cutoff / 100), "up_ohms": switches[0],
                                            "down_ohms": switches[1]}, "[smoothing.out]")})]
@@ -348,8 +348,8 @@ def filter_rectifier():
 def filter_peak(cutoff, q, direction, want_hz, want_db):
     """The peak worked out by hand is 1 / ((10K/22K) (82K || 22K) (1/82K + gain/33K)), from the parts around q1."""
     def check():
-        circuit, = filter_circuit(sens=0, cutoff=cutoff, q=q, direction=direction)
-        hz, db = max(response(circuit, "lp", "F"), key=lambda point: point[1])
+        _, circuit = filter_circuit(sens=0, cutoff=cutoff, q=q, direction=direction)
+        hz, db = max(response(circuit, "lp", "in"), key=lambda point: point[1])
         return (f"Filter, {direction}, CUTOFF {cutoff}, Q {q}", f"{db:+.1f} dB at {hz:.0f} Hz, "
                 f"want {want_db:+.1f} +/- 0.5 at {want_hz} +/- 5%",
                 abs(db - want_db) <= 0.5 and abs(hz / want_hz - 1) <= 0.05)
@@ -532,7 +532,7 @@ class Rows(NamedTuple):
     knobs: dict
     notes: list                 # (frequency, peak volts)
     settle: float = 0.2         # seconds before measuring
-    twice: bool = False         # play the loudest note again 0.1% louder, and leave out what that changes by 1 dB
+    twice: bool = False         # play the loudest note again, and leave out every overtone that is not the same
 
 
 ALL_NOTES = [(hz, peak) for hz in FREQUENCIES for peak in INPUTS]
@@ -571,9 +571,10 @@ def write(effects, pool):
         found = harmonics(circuits, hz, peak, rows.settle)
         if not rows.twice or peak < INPUTS[-1]:
             return found
-        # When every op-amp in the filter clips, the wave leans to one side, and which one and how far hangs on the
-        # smallest thing. No two simulators, or units, agree on that.
-        again = harmonics(circuits, hz, 1.001 * peak, rows.settle)
+        # When every op-amp in the filter clips, the wave leans to one side and never quite settles. Which side, and how
+        # far, hangs on the smallest thing: 0.1% louder or 0.3 s longer moves its overtones by up to 11 dB. No two
+        # simulators, or units, agree on that.
+        again = harmonics(circuits, hz, 1.001 * peak, rows.settle + 0.3)
         return [a if abs(float(a) - float(b)) < 1 else "nan" for a, b in zip(found, again)]
 
     # Slowest first, so no long run is left alone at the end.

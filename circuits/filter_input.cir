@@ -1,0 +1,6 @@
+C58 in a 1u
+R243 a s 4.7k
+C59 a s1 0.0015u
+R244 s1 s 22k
+R109 s out 22k
+X45b 0 s out opamp

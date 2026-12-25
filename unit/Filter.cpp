@@ -5,16 +5,17 @@
 namespace unit {
 
 Filter::Filter()
-    : signal(circuits::kFilter), envelope(circuits::kFilterEnvelope), smoothing(circuits::kFilterSmoothing),
-      sweep(circuits::kFilterSweep), detected(signal.node("F")), sweepParam(signal.param("sweep")),
+    : input(circuits::kFilterInput), signal(circuits::kFilter), envelope(circuits::kFilterEnvelope),
+      smoothing(circuits::kFilterSmoothing), sweep(circuits::kFilterSweep), sweepParam(signal.param("sweep")),
       qParam(signal.param("q")), sensParam(envelope.param("sens")), cutoffParam(sweep.param("cutoff")),
       upOhms(sweep.param("up_ohms")), downOhms(sweep.param("down_ohms")) {}
 
 void Filter::prepare(double rate, double knobUpdatesPerSecond) {
+    input.prepare(rate);
     signal.prepare(rate);
-    envelope.prepare(rate);
-    smoothing.prepare(rate);
     interval = std::max(1, static_cast<int>(std::lround(rate / 48000.0)));
+    envelope.prepare(rate);
+    smoothing.prepare(rate / interval);
     sweep.prepare(rate / interval);
     up.prepare(knobUpdatesPerSecond);
     sens.prepare(knobUpdatesPerSecond, controlSeconds(51.7e3));    // R266 and R248
@@ -23,9 +24,11 @@ void Filter::prepare(double rate, double knobUpdatesPerSecond) {
 }
 
 void Filter::reset() noexcept {
-    for (auto* circuit : {&signal, &envelope, &smoothing, &sweep})
+    for (auto* circuit : {&input, &signal, &envelope, &smoothing, &sweep})
         circuit->sleep();
     awake = false;
+    untilSweep = 0;
+    size = 0.0;
 }
 
 void Filter::setKnobs(const FilterKnobs& knobs, bool jump) noexcept {
@@ -65,32 +68,35 @@ void Filter::applyDirection() noexcept {
     sweep.set(downOhms, ohms(1.0 - up.weight()));
 }
 
-void Filter::moveSweep() noexcept {
+// Runs the input stage and what hangs on it, and returns the voltage after the input stage.
+double Filter::follow(double volts) noexcept {
+    const double inside = input.next(volts);
+    // IC61a and IC62a, with their two diodes, take the size of the level and multiply it by 5. See
+    // tools/filter_rectifier.cir.
+    size += std::min(5.0 * std::abs(envelope.next(inside)), engine::OpAmp::kMostVolts);
     if (untilSweep == 0) {
         untilSweep = interval;
-        const double goal = sweep.next(level);
+        const double goal = sweep.next(smoothing.next(size / interval));
+        size = 0.0;
         if (!awake)
             sweepVolts = goal;
+        awake = true;
         sweepStep = (goal - sweepVolts) / interval;
     }
     --untilSweep;
     sweepVolts += sweepStep;
+    return inside;
 }
 
 double Filter::next(double volts) noexcept {
-    if (!awake) {
-        untilSweep = 0;
-        level = 0.0;
-    }
-    moveSweep();
-    awake = true;
+    const double inside = follow(volts);
     signal.set(sweepParam, sweepGain(sweepVolts));
-    const double out = signal.next(volts);
-    // IC61a and IC62a, with their two diodes, take the size of the level and multiply it by 5. See
-    // tools/filter_rectifier.cir.
-    const double size = 5.0 * std::abs(envelope.next(signal.nodeVoltage(detected)));
-    level = smoothing.next(std::min(size, engine::OpAmp::kMostVolts));
-    return out;
+    return signal.next(inside);
+}
+
+void Filter::listen(double volts) noexcept {
+    follow(volts);
+    signal.sleep();
 }
 
 }  // namespace unit

@@ -637,6 +637,13 @@ void Solver::forgetPasses() noexcept {
         d.last = v[d.at.volts[0]] - v[d.at.volts[1]];
 }
 
+bool Solver::diodesShut() const noexcept {
+    return std::all_of(diodes.begin(), diodes.end(), [this](const DiodePart& d) {
+        const auto shut = [&d](double volts) { return junction(volts, d.device.junction.saturation, 1.0).slope == 0.0; };
+        return shut(d.last) && shut(state[static_cast<size_t>(d.at.volts[0])] - state[static_cast<size_t>(d.at.volts[1])]);
+    });
+}
+
 bool Solver::opAmpsFree() const noexcept {
     return std::all_of(opAmps.begin(), opAmps.end(), [](const OpAmpPart& o) { return o.side == 0; });
 }
@@ -804,7 +811,7 @@ bool Solver::settle() noexcept {
 bool Solver::tryPasses(Mode mode, int mostPasses, double leak) noexcept {
     const size_t k = kept.size();
     double* v = state.data();
-    const bool onlyChips = jfets.empty() && bipolars.empty() && diodes.empty() && cells.empty();
+    const bool onlyChips = jfets.empty() && bipolars.empty() && cells.empty();
     for (int pass = 0; pass < mostPasses; ++pass) {
         ++counts.passes;
         std::copy(live[mode].begin(), live[mode].end(), matrix.begin());
@@ -830,20 +837,22 @@ bool Solver::tryPasses(Mode mode, int mostPasses, double leak) noexcept {
             continue;
         if (largest < kLastStep && exact)
             return true;
-        // Without curved parts, one pass is exact unless a gain chip or an op-amp went into or out of overload.
-        if (onlyChips && chipsStayed() && opAmpsFree())
+        // Without curved parts, one pass is exact unless a gain chip or an op-amp went into or out of overload. A diode
+        // that is shut is not curved.
+        if (onlyChips && chipsStayed() && opAmpsFree() && diodesShut())
             return true;
     }
     return false;
 }
 
-void Solver::reset() noexcept {
+void Solver::reset(double restingInput) noexcept {
     const size_t k = kept.size(), caps = capacitors.size();
     std::copy(restVolts.begin(), restVolts.end(), state.begin());
     std::copy(restVolts.begin(), restVolts.end(), before.begin());
     std::fill(sidesBefore.begin(), sidesBefore.end(), 0);
     restoreSides(sidesBefore);
-    std::fill_n(state.begin() + static_cast<std::ptrdiff_t>(k), caps + 1, 0.0);  // capacitor memory and the input
+    std::fill_n(state.begin() + static_cast<std::ptrdiff_t>(k), caps, 0.0);  // capacitor memory
+    state[k + caps] = restingInput;
     if (!settle()) {  // the settings may have changed since prepare()
         std::copy(restVolts.begin(), restVolts.end(), state.begin());
         restoreSides(sidesBefore);

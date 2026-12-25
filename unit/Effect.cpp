@@ -12,25 +12,28 @@ void Fader::set(bool on, bool jump) noexcept {
         position = target;
 }
 
-Circuit::Circuit(std::string_view text) : solver(engine::parseNetlist(text, circuits::kModels)) {}
+Circuit::Circuit(std::string_view text)
+    : solver(engine::parseNetlist(text, circuits::kModels)), out(solver.node("out")) {}
 
-double Circuit::next(double volts) noexcept {
+double Circuit::next(double volts, double restingVolts) noexcept {
     if (!awake) {
-        solver.reset();
+        solver.reset(restingVolts);
+        rest = solver.nodeVoltage(out);
         awake = true;
     }
-    const double out = solver.process(volts);
-    if (std::isfinite(out))
-        return out;
-    solver.reset();
-    return 0.0;
+    const double heard = solver.process(volts);
+    if (std::isfinite(heard))
+        return heard;
+    solver.reset(restingVolts);
+    return rest;
 }
 
 Switched::Switched(std::string_view wiringText) : wiring(wiringText) {}
 
-void Switched::prepare(double rate) {
+void Switched::prepare(double rate, double listenSeconds) {
     wiring.prepare(rate);
     fader.prepare(rate);
+    listenSamples = static_cast<int>(std::lround(listenSeconds * rate));
 }
 
 void Switched::reset() noexcept {

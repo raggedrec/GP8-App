@@ -26,7 +26,7 @@ public:
     explicit Solver(Netlist netlist);
 
     void prepare(double sampleRate);  // the only call that allocates. Ends with reset()
-    void reset() noexcept;            // the settled state with 0 V at the input
+    void reset(double restingInput = 0.0) noexcept;  // the settled state with this voltage at the input
 
     int param(std::string_view name) const;  // throws std::out_of_range
     void setParam(int index, double value) noexcept;
@@ -101,6 +101,7 @@ private:
     bool addDevices() noexcept;  // false if any part had to be worked out away from its actual voltage
     void forgetPasses() noexcept;  // takes the voltages in "state" as the last ones every part was worked out at
     bool chipsStayed() const noexcept;
+    bool diodesShut() const noexcept;  // true if no diode passes anything, now or on the last pass
     bool opAmpsFree() const noexcept;  // true if none is at a limit
     void holdOpAmps() noexcept;   // swaps the equations of the op-amps that are at a limit
     bool limitOpAmps() noexcept;  // false if one has just reached a limit

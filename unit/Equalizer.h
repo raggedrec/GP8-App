@@ -20,7 +20,10 @@ public:
     void reset() noexcept;
     void setKnobs(const EqualizerKnobs& knobs, bool jump) noexcept;
     void updateKnobs() noexcept;
-    double next(double volts) noexcept { return output.next(bands.next(volts)); }
+    double next(double volts) noexcept {
+        const double equalized = bands.next(volts);
+        return output.next(equalized, bands.resting());  // the bands' chips leave a steady voltage there
+    }
     std::uint64_t unsolved() const noexcept { return bands.unsolved() + output.unsolved(); }
 
 private:
