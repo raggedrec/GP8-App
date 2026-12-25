@@ -52,7 +52,7 @@ jobs:
           done
       - name: Pack
         run: |
-          cp docs/TRYING-STAGE-1.md "Rack Eight/Read me first.txt"
+          cp docs/TRYING-IT.md "Rack Eight/Read me first.txt"
           ditto -c -k --keepParent "Rack Eight" RackEight-mac.zip
       - uses: actions/upload-artifact@v7
         with:
@@ -88,7 +88,7 @@ jobs:
           mkdir "Rack Eight"
           cp "build/RackEight_artefacts/Release/Standalone/Rack Eight.exe" "Rack Eight/"
           cp -R "build/RackEight_artefacts/Release/VST3/Rack Eight.vst3" "Rack Eight/"
-          cp docs/TRYING-STAGE-1.md "Rack Eight/Read me first.txt"
+          cp docs/TRYING-IT.md "Rack Eight/Read me first.txt"
           7z a -tzip RackEight-windows.zip "Rack Eight"
       - uses: actions/upload-artifact@v7
         with:
