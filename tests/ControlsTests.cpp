@@ -156,3 +156,12 @@ TEST_CASE("MASTER VOLUME follows the chip") {
     CHECK(masterGain(3.5) == Approx(-0.3226).margin(0.001));
     CHECK(masterGain(5.0) == Approx(-0.4697).margin(0.001));
 }
+
+TEST_CASE("E.LEVEL and F.BACK follow the delay's chip") {
+    const auto quiet = delayGains(delayVolts(0), delayVolts(0)), loud = delayGains(delayVolts(100), delayVolts(100));
+    CHECK(quiet.feedback < 0.03);
+    CHECK(quiet.level < 0.03);
+    CHECK(loud.feedback == Approx(loud.level));
+    CHECK(loud.level > 0.7);
+    CHECK(delayGains(delayVolts(100), 0.0).feedback > delayGains(delayVolts(50), 0.0).feedback);
+}

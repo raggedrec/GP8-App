@@ -6,9 +6,7 @@ R518 s2 0 1meg
 C242 s2 s3 0.1u
 R386 s3 n 100k
 VB back 0 {back}
-C244 back f1 1u
-R520 f1 0 1meg
-RQ47 f1 f2 60
+RQ47 back f2 60
 R523 f2 0 1meg
 C250 f2 f3 0.047u
 R390 f3 n 100k

@@ -489,8 +489,6 @@ pins, which are in `unit/Controls.cpp`. If you change one, change it there and i
 | Delay, squeeze | R518 | 1M | 15 | 1M | 1M |
 | Delay, squeeze | C242 | 0.1 µF | 15 | 0.1 µF | 0.1 µF |
 | Delay, squeeze | R386 | 100K | 15 | 100K | 100K |
-| Delay, squeeze | C244 | 1 µF | 15 | 1 µF | 1 µF |
-| Delay, squeeze | R520 | 1M | 15 | 1M | 1M |
 | Delay, squeeze | R523 | 1M | 15 | 1M | 1M |
 | Delay, squeeze | C250 | 0.047 µF | 15 | 0.047 µF | 0.047 µF |
 | Delay, squeeze | R390 | 100K | 15 | 100K | 100K |
@@ -515,6 +513,8 @@ pins, which are in `unit/Controls.cpp`. If you change one, change it there and i
 | Delay, feedback | R539 | 100K | 15 | 100K | 100K |
 | Delay, feedback | R517 | 15K | 15 | 15K | 15K |
 | Delay, feedback | R516 | 10K | 15 | 10K | 10K |
+| Delay, feedback | C244 | 1 µF | 15 | 1 µF | 1 µF |
+| Delay, feedback | R520 | 1M | 15 | 1M | 1M |
 | Delay, level | C254 | 1 µF | 15 | 1 µF | 1 µF |
 | Delay, level | R540 | 33K | 15 | 33K | 33K |
 | Delay, level | R524 | 33K | 15 | 33K | 33K |
@@ -542,6 +542,8 @@ pins, which are in `unit/Controls.cpp`. If you change one, change it there and i
 | Chorus, feedback | R443 | 100K | 15 | 100K | 100K |
 | Chorus, feedback | R584 | 15K | 15 | 15K | 15K |
 | Chorus, feedback | R583 | 10K | 15 | 10K | 10K |
+| Chorus, feedback | C295 | 1 µF | 15 | 1 µF | 1 µF |
+| Chorus, feedback | R590 | 1M | 15 | 1M | 1M |
 | Chorus, level | C210 | 1 µF | 15 | 1 µF | 1 µF |
 | Chorus, level | R444 | 33K | 15 | 33K | 33K |
 | Chorus, level | R445 | 33K | 15 | 33K | 33K |
@@ -626,7 +628,7 @@ overdrive's last resistor is 1M, so the overdrive has `bypass_overdrive.cir`. Th
 of the effect's own circuit.
 
 `converter_squeeze.cir` has the delay's parts. The chorus has the same values under other names: C296, R589, R587, C297,
-R574, C295, R590, R591, C298, R578, R572, R570, R571, C283, D56, D57, C286, C290 and R579. In the same way
+R574, R591, C298, R578, R572, R570, R571, C283, D56, D57, C286, C290 and R579. In the same way
 `tools/converter_input.cir` stands for both input filters. `chorus_stretch.cir`, `chorus_level.cir`, `chorus_mix.cir`, `master.cir`,
 `output.cir` and `line_out.cir` have the left side's parts, and the right side's are the same.
 

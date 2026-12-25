@@ -10,5 +10,7 @@ R539 bias 0 100k
 ROFF91 p15 l 1.875meg
 X91a l l2 amp gain={feedback} most=315u
 R517 l2 0 15k
-Q45 p15 l2 out C2458
-R516 out m15 10k
+Q45 p15 l2 e C2458
+R516 e m15 10k
+C244 e out 1u
+R520 out 0 1meg

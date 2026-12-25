@@ -11,5 +11,7 @@ ROFF83 p15 l 1.875meg
 X83a l l2 amp gain={feedback} most=315u
 R584 l2 l3 15k
 RVR10 l3 0 {trim}
-Q54 p15 l2 out C2458
-R583 out m15 10k
+Q54 p15 l2 e C2458
+R583 e m15 10k
+C295 e out 1u
+R590 out 0 1meg

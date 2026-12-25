@@ -92,19 +92,19 @@ double resonanceVolts(double resonance0to100) { return 5.0 * resonance0to100 / 1
 
 namespace {
 
-// Three of the phaser's knobs reach their chip through the 4.7K in the control voltage's line and 47K, with 4.7K to
-// ground. Pin 3 of both chips has 82K and 1.5K.
-ControlPin phaserPin(double volts) { return joined({{volts, 47e3 + 4.7e3}, {0.0, 4.7e3}}); }
+// The phaser's, the delay's and the chorus's knobs reach their chips through the 4.7K in the control voltage's line and
+// 47K, with 4.7K to ground. Pin 3 of these chips has 82K and 1.5K.
+ControlPin plainPin(double volts) { return joined({{volts, 47e3 + 4.7e3}, {0.0, 4.7e3}}); }
 
 }  // namespace
 
 PhaserGains phaserGains(double rate, double depth) {
-    const auto gains = toneChipGains<2>({phaserPin(rate), phaserPin(depth)}, {82e3, 1.5e3});  // R371, R367, R370, R368
+    const auto gains = toneChipGains<2>({plainPin(rate), plainPin(depth)}, {82e3, 1.5e3});  // R371, R367, R370, R368
     return {gains[0], gains[1]};
 }
 
 double resonanceGain(double volts) {
-    return toneChipGains<2>({phaserPin(volts), phaserPin(volts)}, {82e3, 1.5e3})[0];  // R326, R325
+    return toneChipGains<2>({plainPin(volts), plainPin(volts)}, {82e3, 1.5e3})[0];  // R326, R325
 }
 
 double phaserStage(double pin9Volts) {
@@ -128,6 +128,13 @@ EqualizerGains equalizerGains(double hi, double mid, double lo, double level) {
     const auto gains = toneChipGains<4>({band(hi), band(mid), band(lo), joined({{level, 47e3 + 4.7e3}, {0.0, 4.7e3}})},
                                         {47e3, 1e3, 2, 1e3});
     return {gains[0], gains[1], gains[2], gains[3]};
+}
+
+double delayVolts(double knob0to100) { return 5.0 * knob0to100 / 100.0; }
+
+DelayGains delayGains(double feedback, double level) {
+    const auto gains = toneChipGains<2>({plainPin(feedback), plainPin(level)}, {82e3, 1.5e3});  // IC91
+    return {gains[0], gains[1]};
 }
 
 double masterVolts(double master0to100) { return 5.0 * master0to100 / 100.0; }

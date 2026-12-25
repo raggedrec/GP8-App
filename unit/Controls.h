@@ -61,6 +61,12 @@ struct EqualizerGains {
 };
 EqualizerGains equalizerGains(double hiVolts, double midVolts, double loVolts, double levelVolts);
 
+double delayVolts(double knob0to100);  // E.LEVEL and F.BACK: 0 is 0 V, 100 is 5 V
+struct DelayGains {
+    double feedback, level;
+};
+DelayGains delayGains(double feedbackVolts, double levelVolts);  // the two halves of IC91, 0 to 1
+
 double masterVolts(double master0to100);  // 0 is 0 V, 100 is 5 V
 double masterGain(double masterVolts);    // of IC80, M5207L, like the filter's sweep chip. It turns the signal over
 

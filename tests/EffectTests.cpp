@@ -116,7 +116,8 @@ TEST_CASE("every effect comes in without a sound when nothing is played") {
         {"distortion", only(DistortionKnobs{true, 100, 100})},
         {"phaser", only(PhaserKnobs{true, 100, 100, 100})},
         {"equalizer, flat", only(EqualizerKnobs{true, 0, 0, 0, 100})},
-        {"equalizer, all up", only(EqualizerKnobs{true, 50, 50, 50, 100})}};
+        {"equalizer, all up", only(EqualizerKnobs{true, 50, 50, 50, 100})},
+        {"delay", only(unit::DelayKnobs{true, 100, 100, 100})}};
     const auto loudest = [](const std::vector<double>& x) {
         return std::max(std::abs(*std::min_element(x.begin(), x.end())), std::abs(*std::max_element(x.begin(), x.end())));
     };

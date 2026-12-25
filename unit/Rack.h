@@ -6,6 +6,7 @@
 #pragma once
 
 #include "unit/Compressor.h"
+#include "unit/Delay.h"
 #include "unit/Distortion.h"
 #include "unit/Equalizer.h"
 #include "unit/Filter.h"
@@ -27,6 +28,7 @@ struct Knobs {
     DistortionKnobs distortion;
     PhaserKnobs phaser;
     EqualizerKnobs equalizer;
+    DelayKnobs delay;
     double masterVolume = 70;
     Socket socket = Socket::output;
 };
@@ -64,6 +66,8 @@ private:
     Distortion distortion;
     Phaser phaser;
     Equalizer equalizer;
+    Delay delay;
+    Circuit chorusBuffer, chorusMix;
     Outputs outputs;
     Switched filterSwitch, compressorSwitch, overdriveSwitch{circuits::kBypassOverdrive}, distortionSwitch, phaserSwitch, equalizerSwitch;
 

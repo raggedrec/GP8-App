@@ -76,6 +76,13 @@ inline unit::Knobs only(const unit::EqualizerKnobs& equalizer) {
     return k;
 }
 
+// The delay comes after SEND, so it is heard at OUTPUT.
+inline unit::Knobs only(const unit::DelayKnobs& delay) {
+    auto k = allOff(unit::Socket::output);
+    k.delay = delay;
+    return k;
+}
+
 inline auto sine(double hz, double peak) {
     return [=](double t) { return peak * std::sin(2.0 * std::numbers::pi * std::fmod(hz * t, 1.0)); };
 }
@@ -85,7 +92,7 @@ inline double dbm(const std::vector<double>& volts) { return toDb(rms(volts) / 0
 
 // The same knobs with every effect switched off.
 inline unit::Knobs switchedOff(unit::Knobs k) {
-    k.filter.on = k.compressor.on = k.overdrive.on = k.distortion.on = k.phaser.on = k.equalizer.on = false;
+    k.filter.on = k.compressor.on = k.overdrive.on = k.distortion.on = k.phaser.on = k.equalizer.on = k.delay.on = false;
     return k;
 }
 
