@@ -370,7 +370,12 @@ TEST_CASE("restoring asks first") {
     CHECK(says() == usual);
     panel.click("restore");
     CHECK(says() == "SURE? 5 WILL GO");
+    panel.click("restore");  // a double-click is not an answer
+    panel.wait(29);
+    panel.click("restore");
+    CHECK(says() == "SURE? 5 WILL GO");
     CHECK(bank.written() == 5);
+    panel.wait(1);
     panel.click("restore");
     CHECK(says() == usual);
     CHECK(bank.written() == 0);
@@ -398,6 +403,44 @@ TEST_CASE("the drawer is closed at first and shows every control when open") {
     panel.click("all_knobs");
     CHECK(panel.editor->getWidth() == 1650);
     CHECK(panel.editor->getHeight() == 1020);
+}
+
+TEST_CASE("a click leaves the keyboard to the music program and to the dial") {
+    OpenPanel panel;
+    int buttons = 0;
+    Panel::eachPart(*panel.editor, [&buttons](juce::Component& c) {
+        if (auto* button = dynamic_cast<juce::Button*>(&c)) {
+            INFO(button->getComponentID().toStdString());
+            CHECK_FALSE(button->getMouseClickGrabsKeyboardFocus());  // RETURN would press it again
+            CHECK(button->getWantsKeyboardFocus());                  // the TAB key still gets there
+            ++buttons;
+        }
+    });
+    CHECK(buttons == 31);
+    CHECK(panel.part("dial").getMouseClickGrabsKeyboardFocus());
+}
+
+TEST_CASE("opening the drawer keeps the app's window on the screen") {
+    Panel panel;
+    juce::DocumentWindow window("Rack Eight", juce::Colours::black, 0, false);
+    window.setContentNonOwned(panel.editor.get(), true);
+    const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
+    REQUIRE(display != nullptr);
+    const auto screen = display->userBounds.toNearestInt();
+    window.setTopLeftPosition(screen.getX() + 5, screen.getBottom() - window.getHeight() - 5);
+    const int width = panel.editor->getWidth();
+    panel.click("all_knobs");
+    CHECK(screen.contains(window.getBounds()));
+    CHECK(panel.editor->getHeight() == juce::roundToInt(panel.editor->getWidth() * 680 / 1100.0));
+    if (screen.getHeight() > 720)
+        CHECK(panel.editor->getWidth() == width);
+    // Too tall for any screen: narrower, so that all of it can be seen.
+    panel.click("all_knobs");
+    panel.editor->setSize(2200, 556);
+    panel.click("all_knobs");
+    CHECK(window.getY() >= screen.getY());
+    CHECK((window.getBottom() <= screen.getBottom() || panel.editor->getWidth() == 825));
+    window.clearContentComponent();
 }
 
 TEST_CASE("with POWER off the rack is dark and its keys do nothing") {

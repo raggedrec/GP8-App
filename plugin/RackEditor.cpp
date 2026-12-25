@@ -20,7 +20,8 @@ constexpr int kMeterWidth = 210;
 constexpr int kFirstRow = 16, kRowHeight = 128, kFrameHeight = 106, kColumn = 88;  // in the drawer
 constexpr int kRightCentre = 985;  // POWER, and the drawer's MASTER VOLUME
 constexpr int kSwitchWidth = 40;
-constexpr int kNoticeTicks = 150;  // how long RESTORE FACTORY PATCHES says something else, at 30 a second
+// How long RESTORE FACTORY PATCHES says something else, and how long it takes no answer, at 30 a second.
+constexpr int kNoticeTicks = 150, kDeafTicks = 30;
 
 // The effects' controls, in frames with one column for each control.
 struct ControlPlace {
@@ -145,7 +146,10 @@ public:
 
 class PanelButton : public juce::Button {
 public:
-    PanelButton() : Button({}) { setClickingTogglesState(true); }
+    PanelButton() : Button({}) {
+        setClickingTogglesState(true);
+        setMouseClickGrabsKeyboardFocus(false);  // RETURN would press it again, and the music program would not get it
+    }
     std::function<void(juce::Graphics&, juce::Rectangle<float>, const PanelButton&)> draw;
     std::function<void()> touched = [] {};  // by hand. onClick also comes when a music program moves the setting
     void paintButton(juce::Graphics& g, bool, bool) override { draw(g, getLocalBounds().toFloat(), *this); }
@@ -845,8 +849,10 @@ private:
             sure = false;
     }
 
-    // The first click asks, and only a second one soon after does it.
+    // The first click asks, and only a second one soon after does it. A double-click is no answer.
     void restoreClicked() {
+        if (sure && noticeTicks > kNoticeTicks - kDeafTicks)
+            return;
         auto& bank = rack.patches();
         if (!std::exchange(sure, false)) {
             const int own = bank.written();
@@ -914,7 +920,22 @@ void RackEditor::setShape(int height) {
     auto& limits = *getConstrainer();
     limits.setSizeLimits(kWidth * 3 / 4, height * 3 / 4, kWidth * 2, height * 2);
     limits.setFixedAspectRatio(static_cast<double>(kWidth) / height);
-    setSize(getWidth(), juce::roundToInt(getWidth() * height / static_cast<double>(kWidth)));
+    const auto fit = [this, height](int width) {
+        setSize(width, juce::roundToInt(width * height / static_cast<double>(kWidth)));
+    };
+    fit(getWidth());
+
+    // In the app the window is ours, and has to stay on the screen.
+    auto* window = findParentComponentOfClass<juce::DocumentWindow>();
+    if (window == nullptr)
+        return;
+    const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect(window->getScreenBounds());
+    if (display == nullptr)
+        return;
+    const auto screen = display->userBounds.toNearestInt();
+    if (const int tooTall = window->getHeight() - screen.getHeight(); tooTall > 0)
+        fit(std::max(kWidth * 3 / 4, (getHeight() - tooTall) * kWidth / height));
+    window->setTopLeftPosition(window->getBounds().constrainedWithin(screen).getPosition());
 }
 
 void RackEditor::resized() {

@@ -199,7 +199,6 @@ void RackProcessor::hear(const juce::MidiMessageMetadata& message) noexcept {
     const int kind = bytes[0] & 0xF0, number = bytes[1] & 0x7F;
     if (kind == 0xC0) {
         pedalPosition = -1;
-        mutedNow = false;
         wantedSlot = number;
     } else if (kind == 0xB0 && message.numBytes > 2 && number < kControllers) {
         const int position = bytes[2] & 0x7F;
@@ -304,8 +303,30 @@ void RackProcessor::forgetMidi() noexcept {
     mutedNow = false;
 }
 
-void RackProcessor::load(int slot) {
-    const auto patch = bank.read(slot);
+void RackProcessor::dropEdits() {
+    forgetMidi();
+    Patch before;
+    {
+        const juce::ScopedLock us(nameLock);
+        before = kept;
+    }
+    use(before, slot());
+}
+
+juce::Result RackProcessor::writePatch(int to) {
+    const auto patch = current();
+    const auto result = bank.write(to, patch);
+    if (result.wasOk() && to == slot())
+        keep(patch);
+    return result;
+}
+
+void RackProcessor::keep(const Patch& patch) {
+    const juce::ScopedLock us(nameLock);
+    kept = patch;
+}
+
+void RackProcessor::use(const Patch& patch, int slot) {
     {
         const Loading guard(*this);
         const auto turn = [this](const char* id, float value) {
@@ -319,6 +340,7 @@ void RackProcessor::load(int slot) {
         slotNow = slot;
         setPedal(patch.pedal);
         rename(patch.name);
+        keep(patch);
     }
     updateHostDisplay(ChangeDetails().withProgramChanged(true));
 }
@@ -346,20 +368,32 @@ void RackProcessor::moveSetting(const char* id, float value) {
     parameter->endChangeGesture();
 }
 
-void RackProcessor::setMidi(Midi midi) noexcept {
+// These three are not settings, so a music program has to be told that the song has changed. Not while a patch or a song
+// loads: that it knows.
+void RackProcessor::tellProgram() {
+    if (loading.load() == 0)
+        updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
+}
+
+void RackProcessor::setMidi(Midi midi) {
     midiChannel = midi.channel;
     omni = midi.omni;
     expression = midi.expression;
     mutePedal = midi.mute;
+    tellProgram();
 }
 
 void RackProcessor::rename(const std::string& name) {
-    const juce::ScopedLock us(nameLock);
-    nameNow = tidyName(name);
+    {
+        const juce::ScopedLock us(nameLock);
+        nameNow = tidyName(name);
+    }
+    tellProgram();
 }
 
 void RackProcessor::setPedal(int pedal) {
     pedalNow = pedal > 0 && pedal <= static_cast<int>(kControls.size()) ? pedal : 0;
+    tellProgram();
 }
 
 // Music programs choose the slot again after they open a song. That must not drop the song's edits.
@@ -409,6 +443,7 @@ void RackProcessor::setStateInformation(const void* data, int size) {
     slotNow = juce::isPositiveAndBelow(slot, kPatches) ? slot : 0;
     setPedal(song["pedal"]);
     rename(song.getProperty("name", "No Name").toString().toStdString());
+    keep(current());
     const auto known = [&song](const char* name, int least, int most, int otherwise) {
         const int value = song.getProperty(name, otherwise);
         return value >= least && value <= most ? value : otherwise;

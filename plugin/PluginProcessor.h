@@ -26,7 +26,8 @@ public:
     int slot() const noexcept { return slotNow.load(); }
     Patch current() const;  // what you hear now, edits included
     void loadPatch(int slot);  // drops edits and ends a mute. On the message thread
-    juce::Result writePatch(int slot) { return bank.write(slot, current()); }  // changes nothing you hear
+    void dropEdits();  // back to the patch or the song as it was opened, or last stored
+    juce::Result writePatch(int slot);  // changes nothing you hear
     void rename(const std::string& name);
     void setPedal(int pedal);  // 1 to 27, or 0 for none
     void moveSetting(const char* id, float value);  // as a hand would, so that a music program can record it
@@ -41,7 +42,7 @@ public:
     };
     static constexpr int kControllers = 120;  // MIDI has 128, but the last 8 are messages of another kind
     Midi midi() const noexcept { return {midiChannel, omni, expression, mutePedal}; }
-    void setMidi(Midi midi) noexcept;
+    void setMidi(Midi midi);
     int takeController() noexcept { return lastController.exchange(-1); }  // the last that moved, once, or -1
     bool muted() const noexcept { return mutedNow; }
     void followMidi();  // moves the settings to where the pedals are. 60 times a second, on the message thread
@@ -82,7 +83,10 @@ private:
     };
 
     void timerCallback() override { followMidi(); }
-    void load(int slot);
+    void load(int slot) { use(bank.read(slot), slot); }
+    void use(const Patch& patch, int slot);
+    void keep(const Patch& patch);
+    void tellProgram();
     void forgetMidi() noexcept;
     void play(juce::AudioBuffer<float>& audio, const juce::MidiBuffer& midi, bool bypassed) noexcept;
     void playUntilMessage(juce::AudioBuffer<float>& audio, int start, int count, bool bypassed) noexcept;
@@ -127,6 +131,7 @@ private:
     std::atomic<bool> omni{true}, mutedNow{false};
     // From the audio thread to followMidi(). -1 is none.
     std::atomic<int> wantedSlot{-1}, pedalPosition{-1}, lastController{-1};
-    juce::CriticalSection nameLock;  // hosts may save a song from any thread
+    juce::CriticalSection nameLock;  // hosts may open and save a song from any thread
     std::string nameNow;
+    Patch kept;  // what dropEdits() goes back to
 };

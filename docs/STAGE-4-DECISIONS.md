@@ -11,6 +11,11 @@ The plan did not settle these, or turned out wrong. Any of them can be changed. 
 | Any other key, or the dial, ends BANK's wait | The manual does not say | You press BANK again |
 | Touching a control in the drawer opens Edit even with POWER off | It is still a change to store or drop | After POWER on, the display stands on that page |
 | Opening a song ends a mute and forgets where the pedals stood | Choosing a patch does the same | A mute pedal held down while a song opens has to be pressed again |
+| **ESCAPE goes back to the sound as it was opened or last stored,** not always to the patch in that place | A song keeps its own sound, and one from before 0.4.0 has no patch. ESCAPE would have replaced it with A-1-1's | To get the stored patch, press its number |
+| **The mute pedal still mutes when a patch is changed by foot** | You mute to tune and tap the next patch: nobody should hear the tuning. The plan had it end the mute. A patch chosen on the panel does | One line in `plugin/PluginProcessor.cpp` |
+| RESTORE takes no answer in the first second after it asks | A double-click would have answered its own question | One number in `plugin/RackEditor.cpp` |
+| In the app, opening the drawer moves the window up if it would leave the screen, and makes it narrower if it is too tall | On a laptop the bottom row was out of sight | A few lines |
+| A click on a button leaves the keyboard to the music program. TAB still reaches every button | RETURN pressed the last button again, and the program did not get it | One line |
 | The heading over the second digit is NUMBER | There is room for the whole word | One word |
 | The wheel turns the dial one step for a notch, and one step for 4 pixels on a trackpad. A trackpad's rolling on by itself is ignored | A value should stop when the fingers stop | Two numbers in `plugin/RackEditor.cpp` |
 
@@ -34,6 +39,7 @@ If the last column is empty, being wrong costs nothing you could hear or see.
 | "A patch is loading" is a count, and the finished loads are counted too | A program can open a song on one thread while a patch loads on another. The sound must never use half of each | |
 | A pedal that points at no control is OFF, in the file, in songs and in the program | One rule | |
 | Between a program change and the loading of its patch, 16 ms at most, the pedal leaves the old patch alone | It was moved for the new one | The pedal lags by that much |
+| A new name, pedal choice or MIDI number tells the music program that the song has changed | It might not have asked to save it | |
 | Controllers 120 to 127 are ignored | They are orders to a channel, such as "all notes off", not pedals | |
 | The display gets what is dark at the moment, and the panel keeps the time | So the digits and the display blink together | |
 | The test of the app's inputs sets MASTER VOLUME to 70 | The app opens on A-1-1, which has it at 19 | |

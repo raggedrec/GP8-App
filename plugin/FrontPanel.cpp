@@ -160,8 +160,10 @@ void FrontPanel::press(Key key) {
         case Key::escape:
             if (bankWaited)
                 break;
-            if (editing)
-                load(rack.slot());
+            if (editing) {
+                rack.dropEdits();
+                settle();
+            }
             mode = Mode::play;
             break;
         case Key::bank: bankWaits = !bankWaited && mode != Mode::midi; break;

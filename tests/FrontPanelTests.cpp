@@ -2,6 +2,7 @@
 #include "plugin/FrontPanel.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <map>
 #include <random>
@@ -634,6 +635,46 @@ TEST_CASE("in Value, what the dial changes flashes") {
     CHECK(flashing().empty());  // 1 to 8 change it, not the dial
     r.press({Key::value, Key::escape, Key::midi, Key::value});
     CHECK(flashing() == "  1");
+}
+
+TEST_CASE("ESCAPE goes back to the song's own sound, not to the patch in its place") {
+    Rig r;
+    r.rack.loadPatch(9);
+    r.set("cs_attack", 33);
+    r.set("dd_time", 777);
+    r.rack.rename("Mine");
+    r.rack.setPedal(3);
+    const auto mine = r.rack.current();
+    const bool old = GENERATE(false, true);  // from before there were patches
+    CAPTURE(old);
+    auto song = r.rack.params.copyState();
+    if (!old)
+        song.setProperty("slot", 9, nullptr).setProperty("name", "Mine", nullptr).setProperty("pedal", 3, nullptr);
+    juce::MemoryBlock saved;
+    juce::AudioProcessor::copyXmlToBinary(*song.createXml(), saved);
+    r.rack.loadPatch(20);
+    r.rack.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+    const auto opened = r.rack.current();
+    REQUIRE(opened.values == mine.values);
+
+    r.press({Key::edit, Key::escape});
+    CHECK(r.rack.current() == opened);
+    r.panel.open(control("master_volume"));
+    r.set("master_volume", 3);
+    r.rack.rename("Other");
+    r.press(Key::escape);
+    CHECK(r.rack.current() == opened);
+    CHECK(r.rack.slot() == (old ? 0 : 9));
+
+    // From the next WRITE on, it goes back to what was stored. A copy elsewhere does not count.
+    r.press(Key::edit);
+    r.set("dd_time", 100);
+    r.press(Key::write);
+    const auto stored = r.rack.current();
+    r.set("dd_time", 200);
+    r.press({Key::copy, Key::n8, Key::write});
+    r.press({Key::edit, Key::escape});
+    CHECK(r.rack.current() == stored);
 }
 
 TEST_CASE("any keys in any order do no harm") {

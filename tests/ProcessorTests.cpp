@@ -951,6 +951,31 @@ TEST_CASE("a pedal moved right after a program change moves the new patch") {
     CHECK(playing == untouched.play(0.05, note));
 }
 
+TEST_CASE("a music program hears of changes that are not settings, so that it asks to save them") {
+    struct Program : juce::AudioProcessorListener {
+        int told = 0;
+        void audioProcessorParameterChanged(juce::AudioProcessor*, int, float) override {}
+        void audioProcessorChanged(juce::AudioProcessor*, const ChangeDetails& what) override {
+            told += what.nonParameterStateChanged ? 1 : 0;
+        }
+    } program;
+    Host host;
+    host.rack.addListener(&program);
+    host.rack.rename("Mine");
+    CHECK(program.told == 1);
+    host.rack.setPedal(5);
+    CHECK(program.told == 2);
+    host.rack.setMidi({3, false, 11, 64});
+    CHECK(program.told == 3);
+    // What the program did itself is no news to it.
+    juce::MemoryBlock song;
+    host.rack.getStateInformation(song);
+    host.rack.setStateInformation(song.getData(), static_cast<int>(song.getSize()));
+    host.rack.loadPatch(7);
+    CHECK(program.told == 3);
+    host.rack.removeListener(&program);
+}
+
 TEST_CASE("the mute pedal silences both outputs without a click") {
     const auto note = sine(200, 0.1);
     const auto silence = [](const std::vector<std::vector<double>>& out) { return rms(out[0]) < 1e-9 && rms(out[1]) < 1e-9; };
@@ -974,15 +999,21 @@ TEST_CASE("the mute pedal silences both outputs without a click") {
         CHECK(largestStep(rising[c]) <= 1.5 * own);
         CHECK(rms(std::vector<double>(rising[c].end() - 2400, rising[c].end())) > 0.01);
     }
-    // Another patch ends it, from the panel or by pedal.
+    // A patch chosen on the panel ends it. One chosen by foot does not: the pedal is still down.
     host.play(0.1, note, pedal(127));
     REQUIRE(host.rack.muted());
     host.rack.loadPatch(3);
     CHECK_FALSE(host.rack.muted());
     host.play(0.1, note, pedal(127));
-    REQUIRE(host.rack.muted());
-    host.send({program(4)});
-    CHECK_FALSE(host.rack.muted());
+    REQUIRE(silence(host.play(0.1, note)));
+    CHECK(silence(host.play(0.1, note, [sent = false](juce::MidiBuffer& midi, int) mutable {
+        if (!std::exchange(sent, true))
+            midi.addEvent(program(4), 17);
+    })));
+    host.rack.followMidi();
+    CHECK(host.rack.slot() == 4);
+    CHECK(silence(host.play(0.1, note)));
+    host.play(0.1, note, pedal(0));
     CHECK_FALSE(silence(host.play(0.1, note)));
     // A pedal pressed after the change counts.
     host.send({program(5), controller(80, 127)});

@@ -110,9 +110,9 @@ The top line of the display is the patch's name. The bottom line shows the numbe
 
 1. Press **EDIT**. A green point lights.
 2. Turn the **dial** to go through the pages: EFFECT ON/OFF, the controls of the effects that are on, MASTER VOLUME, EV-5 PARAMETER (what the pedal moves) and NAME EDIT.
-3. Press **VALUE**. A second point lights, and what you can change flashes. Turn the dial and listen. On EFFECT ON/OFF, press **1** to **8** instead.
+3. Press **VALUE**. A second point lights, and what the dial changes flashes. Turn the dial and listen. On EFFECT ON/OFF nothing flashes: press **1** to **8** instead.
 4. Press **VALUE** again to keep it, or **ESCAPE** to put the old value back. Go on with step 2.
-5. Press **WRITE** to store the patch in its place. Or press **ESCAPE** to drop all your changes.
+5. Press **WRITE** to store the patch in its place. Or press **ESCAPE** to drop all your changes since you chose the patch, opened the song or last pressed WRITE.
 
 To turn the dial, drag it up or down, or drag its edge round. The mouse wheel works too, and so do the arrow keys after you have clicked it. For D.TIME, turning fast goes in bigger steps.
 
@@ -187,7 +187,7 @@ You need a MIDI foot controller, or an expression pedal connected to one.
 
 - **Patches:** MIDI program 0 is A-1-1, 7 is A-1-8, 8 is A-2-1, 64 is B-1-1 and 127 is B-8-8. Many controllers count from 1. Then 1 is A-1-1 and 128 is B-8-8.
 - **The expression pedal** is controller 16. It moves one control, a different one in each patch if you like. Choose it with EDIT, the page **EV-5 PARAMETER**, VALUE, the dial, and WRITE. In most patches it is OFF. A-4-1 to A-4-8 have one from the factory. Try **A-4-1**.
-- **The mute pedal** is controller 80. The rack is silent while it is down.
+- **The mute pedal** is controller 80. The rack is silent while it is down, also when you change patches by foot. Choosing a patch on the panel ends it.
 
 A pedal's movement is a change like any other: it is stored only if you press EDIT and then WRITE.
 
