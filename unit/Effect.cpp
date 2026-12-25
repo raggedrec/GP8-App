@@ -1,5 +1,6 @@
 #include "unit/Effect.h"
 
+#include "engine/CircuitCode.h"
 #include "unit/UnitSettings.h"
 
 namespace unit {
@@ -13,7 +14,7 @@ void Fader::set(bool on, bool jump) noexcept {
 }
 
 Circuit::Circuit(std::string_view text)
-    : solver(engine::parseNetlist(text, circuits::kModels)), out(solver.node("out")) {}
+    : solver(engine::parseNetlist(text, circuits::kModels), engine::allCircuitCode()), out(solver.node("out")) {}
 
 double Circuit::next(double volts, double restingVolts) noexcept {
     if (!awake) {

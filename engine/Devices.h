@@ -52,6 +52,8 @@ struct Junction {
         return grow > 0.0 ? last + slopeVolts * std::log(grow) : knee;
     }
 
+    bool shut(double volts) const noexcept { return junction(volts, saturation, slopeVolts).slope == 0.0; }
+
     // The straight line that touches the curve at "at", read at "volts".
     Curve line(double volts, double at) const noexcept {
         const auto i = junction(at, saturation, slopeVolts);

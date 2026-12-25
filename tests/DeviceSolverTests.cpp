@@ -265,3 +265,46 @@ TEST_CASE("an invalid voltage is reported wherever it is in the circuit") {
     CHECK(s.nodeVoltage("a") == Approx(0.1).margin(0.001));
     CHECK(s.stats().unsolved == 1);
 }
+
+// Not from ngspice. Every pass costs time, and one is enough as long as the voltages move smoothly.
+TEST_CASE("a smooth note takes hardly more than one pass per sample") {
+    const auto passes = [](std::string_view circuit, double rate, double peak) {
+        Solver s(parseNetlist(circuit, circuits::kModels));
+        s.prepare(rate);
+        for (int i = 0; i < static_cast<int>(rate / 10); ++i)
+            s.process(peak * std::sin(2.0 * std::numbers::pi * 880.0 * i / rate));
+        CHECK(s.stats().unsolved == 0);
+        return static_cast<double>(s.stats().passes) / static_cast<double>(s.stats().samples);
+    };
+    CHECK(passes(circuits::kPhaser, 192000, 3.0) < 1.1);
+    CHECK(passes(circuits::kCompressor, 96000, 3.0) < 1.1);
+    CHECK(passes(circuits::kOverdriveTurboOn, 192000, 0.3) < 1.6);  // this one is clipping hard
+    // An op-amp that stays at its limit costs nothing extra either.
+    CHECK(passes("R1 in a 1k\nR2 a out 10k\nX1 0 a out opamp\n", 192000, 5.0) < 1.1);
+    CHECK(passes(circuits::kDistortion, 192000, 1.0) < 1.3);
+}
+
+// Not from ngspice. In a circuit without capacitors, going over the same sample again only makes the answer better.
+TEST_CASE("the first answer is as good as one that is worked on for longer") {
+    for (const std::string_view circuit : {
+             "R1 in out 10k\nD1 out 0 RD47F\nD2 0 out RD47F\n",
+             "VP p 0 15\nR1 in g 100k\nR2 g 0 1meg\nJ1 out g s K184\nR3 p out 10k\nR4 s 0 1k\n",
+             "VP p 0 15\nR1 in b 47k\nR2 p b 100k\nQ1 0 b out A1335\nR3 p out 10k\n",
+             "R1 in a 1k\nX1 a out ota gm=0.001\nR2 out 0 10k\n",
+             "R1 in a 10k\nX1 a out amp gain=1 most=100u\nR2 out 0 10k\n",
+             "R1 in a 1k\nR2 a out 10k\nX1 0 a out opamp\n"}) {
+        CAPTURE(circuit);
+        auto once = load(circuit), often = load(circuit);
+        double worst = 0.0;
+        for (int i = 0; i < 4000; ++i) {
+            // A note that grows from nothing to 12 V, and gets faster until it jumps a third of the way each sample.
+            const double volts = 0.003 * i * std::sin(0.00025 * i * i);
+            const double quick = once.process(volts);
+            for (int again = 0; again < 11; ++again)
+                often.process(volts);
+            worst = std::max(worst, std::abs(quick - often.process(volts)));
+        }
+        CHECK(worst < 20e-6);
+        CHECK(once.stats().unsolved == 0);
+    }
+}

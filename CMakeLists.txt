@@ -42,6 +42,15 @@ target_include_directories(engine PUBLIC ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}
 target_link_libraries(engine PRIVATE rack_warnings)
 set_target_properties(engine PROPERTIES POSITION_INDEPENDENT_CODE ON)  # it goes inside the plugin
 
+# Program code of its own for every circuit, written by the solver from its own lists. See engine/CircuitCode.h.
+add_executable(write_code tools/write_code.cpp engine/CodeWriter.cpp)
+target_link_libraries(write_code PRIVATE engine rack_warnings)
+set(CIRCUIT_CODE ${CMAKE_BINARY_DIR}/generated/CircuitCode.cpp)
+add_custom_command(OUTPUT ${CIRCUIT_CODE} COMMAND write_code ${CIRCUIT_CODE} DEPENDS write_code VERBATIM)
+add_library(circuit_code STATIC ${CIRCUIT_CODE})
+target_link_libraries(circuit_code PUBLIC engine PRIVATE rack_warnings)
+set_target_properties(circuit_code PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # JUCE's modules have to be compiled into each program that uses them, so "unit" is a list of sources, not a library.
 set(UNIT_SOURCES unit/Compressor.cpp unit/Controls.cpp unit/Distortion.cpp unit/Effect.cpp
     unit/Equalizer.cpp unit/Filter.cpp unit/Overdrive.cpp unit/Phaser.cpp unit/PhaserSweep.cpp unit/Rack.cpp unit/ToneChip.cpp)
@@ -50,7 +59,7 @@ get_target_property(OUR_WARNINGS rack_warnings INTERFACE_COMPILE_OPTIONS)
 set_source_files_properties(${UNIT_SOURCES} PROPERTIES COMPILE_OPTIONS "${OUR_WARNINGS}")
 add_library(unit INTERFACE)
 target_sources(unit INTERFACE ${UNIT_SOURCES})
-target_link_libraries(unit INTERFACE engine juce::juce_dsp)
+target_link_libraries(unit INTERFACE circuit_code engine juce::juce_dsp)
 
 # For our own command-line programs. The plugin gets its settings from juce_add_plugin.
 add_library(unit_program INTERFACE)
@@ -59,8 +68,9 @@ target_compile_definitions(unit_program INTERFACE
     JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 JUCE_STANDALONE_APPLICATION=1 JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
 
 if(BUILD_TESTING)
-    add_executable(engine_tests tests/NetlistTests.cpp tests/LinearSolverTests.cpp tests/DeviceSolverTests.cpp)
-    target_link_libraries(engine_tests PRIVATE engine rack_warnings Catch2::Catch2WithMain)
+    add_executable(engine_tests tests/NetlistTests.cpp tests/LinearSolverTests.cpp tests/DeviceSolverTests.cpp
+        tests/CircuitCodeTests.cpp)
+    target_link_libraries(engine_tests PRIVATE circuit_code engine rack_warnings Catch2::Catch2WithMain)
     include(Catch)
     catch_discover_tests(engine_tests)
 
