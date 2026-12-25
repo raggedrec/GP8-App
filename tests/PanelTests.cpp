@@ -155,7 +155,7 @@ TEST_CASE("the keys on the panel are the rack's") {
     panel.rack.loadPatch(0);
     panel.wait(1);
     CHECK(panel.display() == "Tune Up?, * 2 * * * 6 7 8");
-    CHECK(panel.after({"group"}) == factoryPatches()[64].name + ", " + panel.display().substr(panel.display().find(", ") + 2));
+    CHECK(panel.after({"group"}) == "Dynamic Filter, 1 * * * * * * *");
     CHECK(panel.rack.slot() == 64);
     panel.after({"bank", "key3"});
     CHECK(panel.rack.slot() == 64 + 16);

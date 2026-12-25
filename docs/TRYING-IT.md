@@ -1,6 +1,8 @@
 # Trying Rack Eight
 
-Version 0.4.0 is the whole rack: all eight effects, the front panel with its keys and dial, the 128 factory patches, your own patches, and pedals. "Rack Eight" is a placeholder name.
+Version 0.4.1 is the whole rack: all eight effects, the front panel with its keys and dial, the 128 factory patches, your own patches, and pedals. "Rack Eight" is a placeholder name.
+
+**New since 0.4.0:** the app's window with ALL KNOBS open also fits a narrow screen. Nothing else has changed.
 
 **New since 0.3.0:**
 
