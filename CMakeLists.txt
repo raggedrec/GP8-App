@@ -109,7 +109,7 @@ if(BUILD_PLUGIN)
         AU_MAIN_TYPE kAudioUnitType_Effect
         MICROPHONE_PERMISSION_ENABLED TRUE
         MICROPHONE_PERMISSION_TEXT "${BRAND_ProductName} needs your guitar input.")
-    set(PLUGIN_SOURCES plugin/PluginProcessor.cpp plugin/RackEditor.cpp plugin/DotMatrix.cpp plugin/Patch.cpp)
+    set(PLUGIN_SOURCES plugin/PluginProcessor.cpp plugin/RackEditor.cpp plugin/DotMatrix.cpp plugin/Patch.cpp plugin/PatchBank.cpp)
     set_source_files_properties(${PLUGIN_SOURCES} PROPERTIES COMPILE_OPTIONS "${OUR_WARNINGS}")
     target_sources(RackEight PRIVATE ${PLUGIN_SOURCES})
     target_compile_definitions(RackEight PUBLIC
@@ -119,7 +119,7 @@ if(BUILD_PLUGIN)
     target_link_libraries(RackEight PRIVATE unit PanelData juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags)
 
     if(BUILD_TESTING)
-        set(PLUGIN_TESTS tests/PatchTests.cpp tests/ProcessorTests.cpp tests/PanelTests.cpp)
+        set(PLUGIN_TESTS tests/PatchTests.cpp tests/PatchBankTests.cpp tests/ProcessorTests.cpp tests/PanelTests.cpp)
         set_source_files_properties(${PLUGIN_TESTS} PROPERTIES COMPILE_OPTIONS "${OUR_WARNINGS}")
         add_executable(plugin_tests ${PLUGIN_TESTS})
         target_link_libraries(plugin_tests PRIVATE RackEight engine Catch2::Catch2WithMain)
