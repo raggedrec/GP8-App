@@ -74,6 +74,44 @@ Stage 3 adds two more effects, so this has to be settled before it.
 | Settings an old song does not mention go back to where they start | Otherwise the new effects would stay as they were before the song opened | Nothing |
 | The final review came before the Mac and Windows builds, not after | Mac time costs ten times as much, and the review usually changes something | Nothing |
 
+## Smaller decisions, in the order they were made
+
+If the last column is empty, being wrong costs nothing you could hear or see.
+
+| Decision | Why | If it is wrong |
+|---|---|---|
+| The tone chip went straight to its final form in the circuit files | The plan had a stopgap first | |
+| The square wave through the overdrive is checked against Roland's drawing, not stage 1's ngspice figure | The TONE correction moved it | A looser check of that wave's shape |
+| The safe-ceiling test plays pulses instead of noise | The input amplifier now clips noise before it reaches the ceiling | |
+| ngspice's op-amp has the real part's speed limits | A perfectly fast one finds no answer. The two agree within 0.02 dB | |
+| The overdrive's reference table was redone once, later than planned | The same 0.02 dB | |
+| Every reference row has a readable name and its own settling time | The tests look rows up by name | |
+| The check that the bypass wiring never sleeps compares two racks exactly | The plan's own check passed with the wiring asleep | |
+| `bench` can time one row, and plays 2 seconds instead of 5 | Quicker while building | Noisier load figures |
+| Level detectors get 0.6 s to settle before a reference note is measured | Both programs then measure at the same moment | |
+| One compressor row starts a millionth of a second later in ngspice | It could not take the first step otherwise | |
+| One level detector serves both halves of the phaser's noise reduction | Both listen to the same point | |
+| The phaser's output section and the equalizer's output level have files of their own | An op-amp sits in between, so the sound is the same, and it is faster | |
+| Where ngspice finds no overtone at all, the app must be below -130 dB | ngspice stops at -180 dB | |
+| MASTER VOLUME sits centred on the right, and the list of effects left of the display | As on the rack's front and lid | Layout only |
+| The guide suggests the original's factory sounds, without their delay and chorus | Better than settings made up here | |
+| pluginval runs at level 5 on GitHub, and ran at level 7 here | As in stage 1 | |
+| Several plan steps share one commit | They changed the same files | A bigger change to read |
+| `bench` fails a build when silence costs twice what playing does, not 1.2 times | Noise on a shared machine tripped it, and would have stopped the Windows build | A small rise goes unnoticed |
+| The guide inside the 0.2.0 downloads still says "about half of one core" | Rebuilding only to correct that text costs Mac time | The guide here is right |
+
+## Known, and left as it is
+
+| What happens | Why it stays |
+|---|---|
+| The sound steps when a music program jumps CUTOFF, SENS or UP / DOWN during a note | The resonance passes through the note, as in a real sweep. By hand it is smooth |
+| RESONANCE jumping under a very quiet bass note steps by 0.4 mV | Far too small to hear |
+| A song file damaged by hand, with "nan" as INPUT LEVEL, is silent until another song is opened | No program writes that |
+| Sample rates above 192 kHz are not tested | Hardly any interface has them |
+| The parts list was read twice against Roland's drawings, not three times | A part misread in the filter would go unnoticed, as the notes give no figure for it |
+| The test that any buffer size sounds the same only covers the Overdrive | Small, for a later stage |
+| A comment in `engine/Netlist.cpp` about ngspice and the M5241L is out of date | Small, for a later stage |
+
 ## Settled from stage 1's open list
 
 - The input amplifier now distorts by itself above about -5 on the meter, as the real one does.
