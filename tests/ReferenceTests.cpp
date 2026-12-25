@@ -57,6 +57,11 @@ unit::Knobs knobsFrom(const std::string& effect, Row row) {
         return only(unit::PhaserKnobs{true, number("rate"), number("depth"), number("resonance")});
     if (effect == "equalizer")
         return only(unit::EqualizerKnobs{true, number("hi"), number("mid"), number("lo"), number("out_level")});
+    if (effect == "outputs") {
+        auto knobs = allOff(row.at("socket") == "NORMAL" ? unit::Socket::output : unit::Socket::lineOut);
+        knobs.masterVolume = number("master");
+        return knobs;
+    }
     REQUIRE(effect == "overdrive");
     return only(unit::OverdriveKnobs{true, number("tone"), number("drive"), row.at("turbo") == "ON"});
 }
@@ -151,5 +156,11 @@ TEST_CASE("matches ngspice: equalizer, one band at a time") {
     for (const auto* set : {"HI -50", "HI 50", "MID -50", "MID 50", "LO -50", "LO 50"}) {
         INFO(set);
         compare("equalizer", set);
+    }
+}
+TEST_CASE("matches ngspice: outputs") {
+    for (const auto* set : {"NORMAL, MASTER VOLUME 30", "NORMAL, MASTER VOLUME 70", "NORMAL, MASTER VOLUME 100", "LINE OUT, MASTER VOLUME 70"}) {
+        INFO(set);
+        compare("outputs", set);
     }
 }

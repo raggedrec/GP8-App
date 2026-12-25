@@ -10,6 +10,7 @@ struct Rig {
     unit::Rack rack;
     double rate;
     int block, position = 0;
+    std::vector<double> right;  // what the last play() gave on the right
 
     explicit Rig(const unit::Knobs& knobs, double sampleRate = 48000.0, int blockSize = 128)
         : rate(sampleRate), block(blockSize) {
@@ -17,27 +18,31 @@ struct Rig {
         rack.setKnobs(knobs);
     }
 
-    // Plays volts(seconds) and returns what comes out of SEND.
+    // Plays volts(seconds) and returns what comes out of the socket that the knobs choose, on the left.
     template <typename Signal>
     std::vector<double> play(double seconds, Signal&& volts) {
         std::vector<double> out;
-        std::vector<float> chunk;
+        std::vector<float> chunk, other;
+        right.clear();
         for (int left = static_cast<int>(std::lround(seconds * rate)); left > 0;) {
             chunk.resize(static_cast<size_t>(std::min(left, block)));
+            other.resize(chunk.size());
             for (auto& x : chunk)
                 x = static_cast<float>(volts(position++ / rate));
-            rack.process(chunk.data(), static_cast<int>(chunk.size()));
+            rack.process(chunk.data(), other.data(), static_cast<int>(chunk.size()));
             out.insert(out.end(), chunk.begin(), chunk.end());
+            right.insert(right.end(), other.begin(), other.end());
             left -= static_cast<int>(chunk.size());
         }
         return out;
     }
 };
 
-// One effect's knobs, with every other effect off.
-inline unit::Knobs allOff() {
+// One effect's knobs, with every other effect off. Heard at SEND, unless a test asks for another socket.
+inline unit::Knobs allOff(unit::Socket socket = unit::Socket::send) {
     unit::Knobs k;
     k.overdrive.on = false;
+    k.socket = socket;
     return k;
 }
 inline unit::Knobs only(const unit::OverdriveKnobs& overdrive) {

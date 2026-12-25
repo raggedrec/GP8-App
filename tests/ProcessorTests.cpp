@@ -87,19 +87,20 @@ unit::Knobs allMoved() {
 
 // The largest difference between the app and the unit itself while both play the same note. INPUT LEVEL is a gain before
 // the unit, and MASTER VOLUME one after it.
-double differenceFromUnit(Host& host, const unit::Knobs& knobs, double before = 1.0, double after = 1.0) {
+double differenceFromUnit(Host& host, unit::Knobs knobs, double before = 1.0, double after = 1.0) {
     const auto note = sine(220, 0.05);
+    knobs.socket = unit::Socket::send;
     unit::Rack alone;
     alone.prepare(kRate, kBlock);
     alone.setKnobs(knobs);
     host.rack.prepareToPlay(kRate, kBlock);
     host.position = 0;
     const auto found = host.play(0.5, note)[0];
-    std::vector<float> wanted(found.size());
+    std::vector<float> wanted(found.size()), right(found.size());
     for (size_t i = 0; i < wanted.size(); ++i)
         wanted[i] = static_cast<float>(note(static_cast<int>(i)) * before * unit::kVoltsAtFullScale);
     for (size_t start = 0; start < wanted.size(); start += kBlock)
-        alone.process(wanted.data() + start, kBlock);
+        alone.process(wanted.data() + start, right.data() + start, kBlock);
     double worst = 0.0;
     for (size_t i = 0; i < wanted.size(); ++i)
         worst = std::max(worst, std::abs(found[i] - wanted[i] * after / unit::kVoltsAtFullScale));

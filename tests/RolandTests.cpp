@@ -135,3 +135,13 @@ TEST_CASE("Roland: each equalizer band gives 15 dB") {
     check(1000, {true, 0, 50, 0, 70}, {true, 0, -50, 0, 70});
     check(50, {true, 0, 0, 50, 70}, {true, 0, 0, -50, 70});
 }
+
+// The owner's manual: with everything off, 1 kHz at -20 dBm comes out at -20 dBm with MASTER VOLUME at 70.
+TEST_CASE("Roland: -20 dBm in gives -20 dBm out at MASTER VOLUME 70") {
+    Rig rig(allOff(unit::Socket::output));
+    const auto note = sine(1000, 100.0 * kTestPeak);  // 40 dB above -60 dBm
+    rig.play(0.5, note);
+    const auto left = rig.play(0.5, note);
+    CHECK(dbm(left) == Approx(-20.0).margin(0.5));
+    CHECK(rig.right == left);  // nothing has split the sound yet
+}

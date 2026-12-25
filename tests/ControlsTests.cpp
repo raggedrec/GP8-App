@@ -146,3 +146,13 @@ TEST_CASE("the equalizer's four controls share one pin") {
     CHECK(at(0, 70).lo / at(-50, 70).lo > 6.0);
     CHECK(at(0, 0).level < 0.0001);
 }
+
+// Worked out by hand: 47K and 4.7K from the knob's voltage, 12K to ground, and a straight line from 40 mV to 1 V.
+TEST_CASE("MASTER VOLUME follows the chip") {
+    CHECK(masterVolts(50) == Approx(2.5));
+    CHECK(masterGain(0.0) == Approx(0.0).margin(1e-5));
+    CHECK(masterGain(0.5) == Approx(-0.028).margin(0.001));
+    CHECK(masterGain(2.5) == Approx(-0.2245).margin(0.001));
+    CHECK(masterGain(3.5) == Approx(-0.3226).margin(0.001));
+    CHECK(masterGain(5.0) == Approx(-0.4697).margin(0.001));
+}

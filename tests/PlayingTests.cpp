@@ -252,3 +252,24 @@ TEST_CASE("everything on, played hard, is solved from start to end") {
         }
     }
 }
+
+TEST_CASE("no click: MASTER VOLUME, and OUTPUT to LINE OUT") {
+    auto quiet = allOff(unit::Socket::output), loud = quiet, line = quiet;
+    quiet.masterVolume = 10;
+    loud.masterVolume = 100;
+    line.socket = unit::Socket::lineOut;
+    checkNoClick(quiet, loud);
+    checkNoClick(loud, quiet);
+    checkNoClick(allOff(unit::Socket::output), line);
+    checkNoClick(line, allOff(unit::Socket::output));
+}
+
+TEST_CASE("MASTER VOLUME at 0 is silent") {
+    for (const auto socket : {unit::Socket::output, unit::Socket::lineOut}) {
+        auto knobs = allOff(socket);
+        knobs.masterVolume = 0;
+        Rig rig(knobs);
+        rig.play(0.5, sine(1000, 0.3));
+        CHECK(toDb(rms(rig.play(0.1, sine(1000, 0.3)))) < -80.0);
+    }
+}

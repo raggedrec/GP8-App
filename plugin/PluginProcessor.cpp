@@ -84,6 +84,7 @@ unit::Knobs RackProcessor::knobs() const noexcept {
     k.distortion = {on(distortion[0]), at(distortion[1]), at(distortion[2])};
     k.phaser = {on(phaser[0]), at(phaser[1]), at(phaser[2]), at(phaser[3])};
     k.equalizer = {on(equalizer[0]), at(equalizer[1]), at(equalizer[2]), at(equalizer[3]), at(equalizer[4])};
+    k.socket = unit::Socket::send;
     return k;
 }
 
@@ -113,6 +114,7 @@ void RackProcessor::prepareToPlay(double sampleRate, int maxBlock) {
     for (auto& d : dry)
         d.assign(static_cast<size_t>(block), 0.0f);
     wet.assign(static_cast<size_t>(block), 0.0f);
+    wetRight = wet;
 
     level.reset(sampleRate, kGlideSeconds);
     volume.reset(sampleRate, kGlideSeconds);
@@ -178,7 +180,7 @@ void RackProcessor::processChunk(juce::AudioBuffer<float>& audio, int start, int
             rack.reset();
             rack.setKnobs(knobs());
         }
-        rack.process(wet.data(), count);
+        rack.process(wet.data(), wetRight.data(), count);
     }
     rackAwake = audible;
 

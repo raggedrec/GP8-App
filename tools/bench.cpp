@@ -50,12 +50,12 @@ Load measure(const unit::Knobs& knobs, const std::vector<float>& lead, const std
         unit::Rack rack;
         rack.prepare(kRate, kBlock);
         rack.setKnobs(knobs);
-        auto warmUp = lead, sound = signal;
+        auto warmUp = lead, sound = signal, right = signal;
         for (size_t i = 0; i + kBlock <= static_cast<size_t>(kRate / 2); i += kBlock)
-            rack.process(&warmUp[i], kBlock);
+            rack.process(&warmUp[i], &right[i], kBlock);
         for (size_t block = 0; block < seconds.size(); ++block) {
             const auto start = Clock::now();
-            rack.process(&sound[block * kBlock], kBlock);
+            rack.process(&sound[block * kBlock], &right[block * kBlock], kBlock);
             seconds[block] = std::min(seconds[block], std::chrono::duration<double>(Clock::now() - start).count());
         }
         load.unsolved = rack.unsolvedSamples();

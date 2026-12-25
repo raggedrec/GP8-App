@@ -66,7 +66,7 @@ private:
     unit::Rack rack;
     bool rackAwake = false;
     Delay delay[2];
-    std::vector<float> dry[2], wet;
+    std::vector<float> dry[2], wet, wetRight;
     bool jump = true;  // the first block after prepareToPlay starts at the settings, without fading to them
     juce::SmoothedValue<float> level, volume;
     juce::SmoothedValue<float> powerFade;   // 1 is the rack, 0 is the guitar as it came

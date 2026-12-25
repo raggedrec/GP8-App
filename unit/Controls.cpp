@@ -130,6 +130,9 @@ EqualizerGains equalizerGains(double hi, double mid, double lo, double level) {
     return {gains[0], gains[1], gains[2], gains[3]};
 }
 
+double masterVolts(double master0to100) { return 5.0 * master0to100 / 100.0; }
+double masterGain(double volts) { return sweepGain(joined({{volts, 47e3 + 4.7e3}, {0.0, 12e3}}).volts); }  // R403, R401
+
 void KnobFilter::prepare(double updatesPerSecond, double seconds) {
     step = 1.0 - std::exp(-1.0 / (updatesPerSecond * seconds));
 }

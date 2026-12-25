@@ -61,6 +61,9 @@ struct EqualizerGains {
 };
 EqualizerGains equalizerGains(double hiVolts, double midVolts, double loVolts, double levelVolts);
 
+double masterVolts(double master0to100);  // 0 is 0 V, 100 is 5 V
+double masterGain(double masterVolts);    // of IC80, M5207L, like the filter's sweep chip. It turns the signal over
+
 // How quickly a control voltage follows its knob, given the resistors that load it.
 constexpr double controlSeconds(double loadOhms) { return 4.7e-6 / (1.0 / 4.7e3 + 1.0 / loadOhms); }  // page 10
 
