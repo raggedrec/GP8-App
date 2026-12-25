@@ -406,6 +406,211 @@ TEST_CASE("the dial and the buttons tell the host, so that it can record them") 
     CHECK(gestures.ended == 1);
 }
 
+TEST_CASE("COPY stores a patch in another place") {
+    Rig r;
+    r.press(Key::copy);
+    CHECK(r.lines() == Lines{"DESTINATION     ", "GP-A BK-1 NB-1  "});
+    CHECK(r.points() == std::pair{true, false});
+    r.press({Key::group, Key::bank});
+    CHECK(r.panel.view().bankFlashes);
+    r.press({Key::n4, Key::n2});
+    CHECK_FALSE(r.panel.view().bankFlashes);
+    CHECK(r.lines()[1] == "GP-B BK-4 NB-2  ");
+    CHECK(r.place() == "B-4-2");
+    CHECK(r.rack.slot() == 0);  // nothing loads
+    CHECK(r.rack.patches().written() == 0);
+    r.press(Key::write);
+    CHECK(r.lines()[0] == "COPYING....     ");
+    r.wait(20);
+    CHECK(r.lines() == kTuneUp);
+    CHECK(r.place() == "A-1-1");
+    CHECK(r.points() == std::pair{false, false});
+    CHECK(r.rack.patches().read(64 + 25) == factoryPatches()[0]);
+    CHECK(r.rack.patches().written() == 1);
+    CHECK(r.rack.slot() == 0);
+}
+
+TEST_CASE("leaving COPY changes nothing") {
+    Rig r;
+    for (const auto leave : {Key::escape, Key::copy}) {
+        r.press({Key::copy, Key::n5, leave});
+        CHECK(r.lines() == kTuneUp);
+        CHECK(r.place() == "A-1-1");
+        CHECK(r.rack.slot() == 0);
+    }
+    r.press({Key::copy, Key::bank, Key::escape});  // only the bank
+    CHECK(r.lines()[0] == "DESTINATION     ");
+    r.press({Key::edit, Key::value, Key::midi});  // nothing
+    r.turn(3);
+    CHECK(r.lines() == Lines{"DESTINATION     ", "GP-A BK-1 NB-1  "});
+    r.send(juce::MidiMessage::programChange(1, 9));  // a pedal plays, it chooses no destination
+    r.wait(1);
+    CHECK(r.points() == std::pair{false, false});
+    CHECK(r.place() == "A-2-2");
+    CHECK(r.rack.patches().written() == 0);
+}
+
+TEST_CASE("a copy that fails goes back to choosing a place") {
+    Rig r;
+    REQUIRE(PatchBank::file().createDirectory().wasOk());
+    r.press({Key::copy, Key::n5, Key::write});
+    CHECK(r.lines() == Lines{"NOT SAVED!      ", "CAN'T WRITE FILE"});
+    r.wait(90);
+    CHECK(r.lines() == Lines{"DESTINATION     ", "GP-A BK-1 NB-5  "});
+}
+
+TEST_CASE("NAME EDIT writes any of the 96 letters") {
+    Rig r;
+    r.press(Key::edit);
+    r.turn(500);
+    CHECK(r.panel.view().flashLength == 0);
+    r.press(Key::value);
+    CHECK(r.lines() == Lines{"NAME EDIT       ", "Tune Up?        "});
+    CHECK((r.panel.view().flashFrom == 0 && r.panel.view().flashLength == 1));
+    const std::string wanted = "A&<\"\x5c\x7e\x7f >';09zZ!";
+    REQUIRE(wanted.size() == 16);
+    for (size_t i = 0; i < wanted.size(); ++i) {
+        CHECK(r.panel.view().flashFrom == static_cast<int>(i));
+        r.turn(wanted[i] - r.lines()[1][i]);
+        CHECK(r.lines()[1][i] == wanted[i]);
+        r.press(Key::n8);  // stops at the last
+    }
+    CHECK(r.panel.view().flashFrom == 15);
+    CHECK(r.lines()[1] == wanted);
+    r.press(Key::write);
+    r.wait(20);
+    CHECK(r.lines()[0] == wanted);
+    r.press({Key::n2, Key::n1});
+    CHECK(r.lines()[0] == wanted);
+    CHECK(PatchBank().read(0).name == wanted);
+}
+
+TEST_CASE("the dial and the cursor stop at the ends of a name") {
+    Rig r;
+    r.press(Key::edit);
+    r.turn(500);
+    r.press({Key::value, Key::n7});
+    CHECK(r.panel.view().flashFrom == 0);
+    r.turn(-500);
+    CHECK(r.lines()[1] == " une Up?        ");
+    r.turn(500);
+    CHECK(r.lines()[1] == "\x7fune Up?        ");
+    r.press({Key::n8, Key::n8, Key::n7, Key::n1, Key::n6});
+    CHECK(r.panel.view().flashFrom == 1);
+    r.press(Key::escape);
+    CHECK(r.lines()[1] == "Tune Up?        ");
+    CHECK(r.panel.view().flashLength == 0);
+    // Past the end of the name, the letters between are spaces.
+    r.press(Key::value);
+    for (int i = 0; i < 15; ++i)
+        r.press(Key::n8);
+    r.turn('x' - ' ');
+    r.press(Key::value);
+    CHECK(r.lines()[1] == "Tune Up?       x");
+    r.press(Key::value);
+    CHECK(r.panel.view().flashFrom == 0);  // starts at the first again
+}
+
+TEST_CASE("a name of spaces shows as an empty line") {
+    Rig r;
+    r.press(Key::edit);
+    r.turn(500);
+    r.press(Key::value);
+    for (int i = 0; i < 16; ++i) {
+        r.turn(-500);
+        r.press(Key::n8);
+    }
+    r.press(Key::write);
+    r.wait(20);
+    CHECK(r.lines() == Lines{std::string(16, ' '), "* 2 * * * 6 7 8 "});
+    CHECK(PatchBank().read(0).name.empty());
+}
+
+TEST_CASE("the MIDI pages set channel and OMNI") {
+    Rig r;
+    r.press(Key::midi);
+    CHECK(r.lines() == Lines{"MIDI CHANNEL    ", "CHANNEL     =  1"});
+    CHECK(r.points() == std::pair{true, false});
+    r.turn(-1);
+    CHECK(r.lines()[0] == "MIDI CHANNEL    ");
+    r.press(Key::value);
+    r.turn(-5);
+    CHECK(r.rack.midi().channel == 1);
+    r.turn(6);
+    CHECK(r.lines()[1] == "CHANNEL     =  7");
+    CHECK(r.rack.midi().channel == 7);
+    r.press(Key::escape);
+    CHECK(r.rack.midi().channel == 1);
+    CHECK(r.points() == std::pair{true, false});
+    r.press(Key::value);
+    r.turn(500);
+    r.press(Key::midi);  // keeps
+    CHECK(r.points() == std::pair{true, false});
+    CHECK(r.lines()[1] == "CHANNEL     = 16");
+    r.turn(1);
+    CHECK(r.lines() == Lines{"OMNI ON/OFF     ", "OMNI        = ON"});
+    r.press(Key::value);
+    r.turn(-1);
+    CHECK(r.lines()[1] == "OMNI        =OFF");
+    r.press(Key::value);
+    CHECK(r.rack.midi() == RackProcessor::Midi{16, false, 16, 80});
+    r.turn(1);
+    CHECK(r.lines() == Lines{"EXPRESSION PEDAL", "CONTROLLER  = 16"});
+    r.turn(5);
+    CHECK(r.lines() == Lines{"MUTE PEDAL      ", "CONTROLLER  = 80"});
+    r.press({Key::group, Key::bank, Key::write, Key::edit, Key::copy, Key::n4});  // nothing
+    CHECK(r.lines()[0] == "MUTE PEDAL      ");
+    CHECK(r.rack.slot() == 0);
+    for (const auto leave : {Key::midi, Key::escape}) {
+        r.press(leave);
+        CHECK(r.lines() == kTuneUp);
+        CHECK(r.points() == std::pair{false, false});
+        r.press(Key::midi);
+        CHECK(r.lines()[0] == "MIDI CHANNEL    ");
+    }
+    CHECK(r.rack.midi() == RackProcessor::Midi{16, false, 16, 80});
+}
+
+TEST_CASE("moving a pedal assigns it") {
+    Rig r;
+    const auto move = [&r](int number) {
+        r.send(juce::MidiMessage::controllerEvent(1, number, 5));
+        r.wait(1);
+    };
+    r.press(Key::midi);
+    r.turn(2);
+    move(7);  // before VALUE
+    r.press(Key::value);
+    r.wait(1);
+    CHECK(r.lines() == Lines{"EXPRESSION PEDAL", "CONTROLLER  = 16"});
+    move(80);  // the mute pedal's
+    CHECK(r.rack.midi().expression == 16);
+    move(11);
+    CHECK(r.lines()[1] == "CONTROLLER  = 11");
+    CHECK(r.rack.midi().expression == 11);
+    r.press(Key::escape);
+    CHECK(r.rack.midi().expression == 16);
+    r.press(Key::value);
+    move(79);
+    r.turn(1);
+    CHECK(r.rack.midi().expression == 81);  // 80 is taken
+    r.turn(-1);
+    CHECK(r.rack.midi().expression == 79);
+    r.turn(500);
+    CHECK(r.rack.midi().expression == 119);
+    r.turn(-500);
+    CHECK(r.rack.midi().expression == 0);
+    r.press(Key::value);
+    r.turn(1);
+    r.press(Key::value);
+    r.turn(-500);
+    CHECK(r.lines() == Lines{"MUTE PEDAL      ", "CONTROLLER  =  1"});  // 0 is taken
+    move(64);
+    r.press(Key::value);
+    move(65);  // after VALUE
+    CHECK(r.rack.midi() == RackProcessor::Midi{1, true, 0, 64});
+}
+
 TEST_CASE("any keys in any order do no harm") {
     Rig r;
     std::mt19937 random(8);

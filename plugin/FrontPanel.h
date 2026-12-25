@@ -25,24 +25,31 @@ public:
     View view() const;  // with POWER off: spaces, and no digits
 
 private:
-    enum class Mode { play, edit };
+    enum class Mode { play, edit, copy, midi };
 
     bool powered() const;
     bool pageExists(int wanted) const;
     void settle();  // to what has happened outside the panel since last time
     void load(int slot);
-    void store();
+    void store(int slot, const std::string& saying);
     void pressInValue(Key key);
     void putBack();
     void turnValue(int steps, bool fast);
+    void turnMidi(int steps);
+    void assign(int controller);
     void say(const std::string& top, const std::string& bottom, int ticks);
 
     RackProcessor& rack;
     Mode mode = Mode::play;
-    int page = 0;            // in Edit: 0 is EFFECT ON/OFF, then the 27 controls, EV-5 PARAMETER and NAME EDIT
+    // In Edit: 0 is EFFECT ON/OFF, then the 27 controls, EV-5 PARAMETER and NAME EDIT. In MIDI: the channel, OMNI, and the
+    // numbers of the expression and the mute pedal.
+    int page = 0;
     bool inValue = false;
     bool bankWaits = false;  // BANK was pressed, and 1 to 8 choose a bank
     Patch before;            // as it was when VALUE was pressed
+    RackProcessor::Midi midiBefore;
+    int cursor = 0;          // the letter that NAME EDIT changes
+    int destination = 0;     // the slot that COPY stores in
     int seenLoads;
     std::array<std::string, 2> message;
     int messageTicks = 0;    // how much longer the message stays. The panel already is where it goes on after that
