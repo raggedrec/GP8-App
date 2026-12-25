@@ -61,6 +61,10 @@ struct EqualizerGains {
 };
 EqualizerGains equalizerGains(double hiVolts, double midVolts, double loVolts, double levelVolts);
 
+// How much quieter the sound comes back from each trip round the delay or the chorus, in dB, for F.BACK 0 to 100.
+double delayLossDb(double feedback0to100);
+double chorusLossDb(double feedback0to100);
+
 double delayVolts(double knob0to100);  // E.LEVEL and F.BACK, of the chorus too: 0 is 0 V, 100 is 5 V
 struct DelayGains {
     double feedback, level;

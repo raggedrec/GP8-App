@@ -35,7 +35,7 @@ public:
     const juce::String getName() const override;
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
-    double getTailLengthSeconds() const override { return 0.0; }
+    double getTailLengthSeconds() const override;
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram(int) override {}
@@ -61,25 +61,26 @@ private:
     unit::Knobs knobs() const noexcept;
     float setting(Setting value) const noexcept { return value->load(std::memory_order_relaxed); }
     float inputGain() const noexcept;
-    float masterGain() const noexcept;
 
     unit::Rack rack;
     bool rackAwake = false;
     Delay delay[2];
-    std::vector<float> dry[2], wet, wetRight;
+    std::vector<float> dry[2], wet[2];
     bool jump = true;  // the first block after prepareToPlay starts at the settings, without fading to them
-    juce::SmoothedValue<float> level, volume;
+    juce::SmoothedValue<float> level;
     juce::SmoothedValue<float> powerFade;   // 1 is the rack, 0 is the guitar as it came
     juce::SmoothedValue<float> socketFade;  // 0 is input 1, 1 is input 2
     juce::SmoothedValue<float> sidesFade;   // 1 keeps left and right apart, for a host's own bypass
     std::atomic<float> peakDb{-100.0f};
     double fallPerSample = 0.0;
 
-    Setting power, inputSocket, inputLevel, masterVolume;
+    Setting power, inputSocket, inputLevel, masterVolume, outputSocket;
     std::array<Setting, 5> filter;      // on, SENS, CUTOFF, Q, UP
     std::array<Setting, 3> compressor;  // on, ATTACK, SUSTAIN
     std::array<Setting, 4> overdrive;   // on, TONE, DRIVE, TURBO
     std::array<Setting, 3> distortion;  // on, TONE, DIST
     std::array<Setting, 4> phaser;      // on, RATE, DEPTH, RESONANCE
     std::array<Setting, 5> equalizer;   // on, HI, MID, LO, OUT LEVEL
+    std::array<Setting, 4> digitalDelay;   // on, E.LEVEL, D.TIME, F.BACK
+    std::array<Setting, 6> digitalChorus;  // on, RATE, DEPTH, E.LEVEL, PRE DELAY, F.BACK
 };

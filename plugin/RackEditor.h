@@ -1,4 +1,4 @@
-// The window: the front of the rack as far as stage 2 goes, with every effect's controls below it.
+// The window: the front of the rack, with every effect's controls below it.
 #pragma once
 
 #include "plugin/PluginProcessor.h"
@@ -17,6 +17,6 @@ public:
     void resized() override;
 
 private:
-    class Face;  // everything, drawn at 1100 x 470 and scaled to fit
+    class Face;  // everything, drawn at 1100 x 598 and scaled to fit
     std::unique_ptr<Face> face;
 };

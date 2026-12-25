@@ -23,24 +23,25 @@ std::array<std::string, 2> displayLines(bool power, const std::array<bool, 8>& o
 
 namespace {
 
-constexpr int kWidth = 1100, kHeight = 470;
+constexpr int kWidth = 1100, kHeight = 598;
 constexpr int kMeterWidth = 300;
 constexpr int kStripTop = 146, kStripBottom = 196;  // the strip between the rack and the effects' controls
 constexpr int kFirstRow = 212, kRowHeight = 128, kFrameHeight = 106, kColumn = 88;
 constexpr int kRightCentre = 985;  // POWER and MASTER VOLUME
 
-// The effects' controls, in frames of one column for each control.
+// The effects' controls, in frames with one column for each control.
 struct ControlPlace {
     const char *id, *name;  // the ID is that of the setting
-    enum { dial, turbo, upDown } kind = dial;
+    enum { dial, milliseconds, turbo, upDown } kind = dial;
 };
 struct Section {
     const char *title, *message, *on;  // as on the rack's lid, as on the display, and the setting that switches it
     int left, row;
     std::vector<ControlPlace> controls;
+    int width = kColumn * static_cast<int>(controls.size());
 
     juce::Rectangle<int> frame() const {
-        return {left, kFirstRow + row * kRowHeight, kColumn * static_cast<int>(controls.size()), kFrameHeight};
+        return {left, kFirstRow + row * kRowHeight, width, kFrameHeight};
     }
 };
 const std::vector<Section>& sections() {
@@ -54,7 +55,12 @@ const std::vector<Section>& sections() {
         {"PHASER", "Phaser", "ph_on", 254, 1,
          {{"ph_rate", "RATE"}, {"ph_depth", "DEPTH"}, {"ph_resonance", "RESONANCE"}}},
         {"EQUALIZER", "Equalizer", "eq_on", 532, 1,
-         {{"eq_hi", "HI"}, {"eq_mid", "MID"}, {"eq_lo", "LO"}, {"eq_level", "OUT LEVEL"}}}};
+         {{"eq_hi", "HI"}, {"eq_mid", "MID"}, {"eq_lo", "LO"}, {"eq_level", "OUT LEVEL"}}},
+        {"DIGITAL DELAY", "Digital Delay", "dd_on", 64, 2,
+         {{"dd_level", "E.LEVEL"}, {"dd_time", "D.TIME", ControlPlace::milliseconds}, {"dd_feedback", "F.BACK"}}},
+        {"DIGITAL CHORUS", "Digital Chorus", "dc_on", 342, 2,
+         {{"dc_rate", "RATE"}, {"dc_depth", "DEPTH"}, {"dc_level", "E.LEVEL"}, {"dc_predelay", "PRE DELAY"},
+          {"dc_feedback", "F.BACK"}}, 542}};  // wider, so that it ends where the others do
     return all;
 }
 
@@ -166,9 +172,9 @@ protected:
     }
 };
 
-// A rubber key with a light in it. One that has nothing to do yet is dim.
+// A rubber key with a light in it.
 void drawKey(juce::Graphics& g, juce::Rectangle<float> area, const juce::String& text, bool lit, const PanelButton& button) {
-    const bool over = button.isOver() && button.isEnabled();
+    const bool over = button.isOver();
     area = area.reduced(1.5f);
     g.setColour(juce::Colours::black);
     g.fillRoundedRectangle(area, 4.0f);
@@ -185,7 +191,7 @@ void drawKey(juce::Graphics& g, juce::Rectangle<float> area, const juce::String&
     }
     g.setColour(lit ? kButtonLight : juce::Colour(0xff3d3208));
     g.fillRoundedRectangle(light, 1.5f);
-    g.setColour(kLettering.withAlpha(button.isEnabled() ? 1.0f : 0.35f));
+    g.setColour(kLettering);
     g.setFont(lettering(17.0f));
     g.drawText(text, key.withTrimmedTop(14.0f), juce::Justification::centred);
 }
@@ -377,7 +383,16 @@ public:
 
         for (const auto& section : sections())
             addSection(section);
-        addKnob(master, "master_volume", "MASTER VOLUME", kRightCentre, kFirstRow + kRowHeight / 2);
+        addKnob(master, "master_volume", "MASTER VOLUME", kRightCentre, kFirstRow + kRowHeight);
+        addLettering("OUTPUT", {kRightCentre - 50, kFirstRow + 2 * kRowHeight + 10, 100, 16}, 12.0f, 0.04f,
+                     juce::Justification::centred);
+        addButton(output, "output_socket", "Output socket",
+                  "NORMAL is for a guitar amplifier. LINE OUT sounds like one, for headphones, speakers and recording",
+                  {kRightCentre - 41, kFirstRow + 2 * kRowHeight + 34, 82, 58});
+        output.draw = [](auto& g, auto area, auto& b) {
+            drawChoice(g, area, {"NORMAL", "LINE OUT"}, b.getToggleState() ? 1 : 0, true, b.isOver());
+        };
+        link(output, "output_socket");
 
         link(inputLevel, "input_level");
         inputLevel.setTextValueSuffix(" dB");
@@ -421,12 +436,16 @@ private:
         labels.push_back(std::move(label));
     }
 
-    void addKnob(Dial& knob, const char* id, const char* name, int centre, int top) {
+    void addKnob(Dial& knob, const char* id, const char* name, int centre, int top, const char* unitName = "") {
         addLettering(name, {centre - 60, top + 10, 120, 16}, 12.0f, 0.04f, juce::Justification::centred);
         addPart(knob, id, {centre - 40, top + 26, 80, 78});
         knob.setTitle(name);
         knob.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
         knob.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 50, 18);
+        if (*unitName != 0) {
+            knob.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 72, 18);
+            knob.setTextValueSuffix(unitName);
+        }
         knob.setTooltip("Drag to turn. Double-click to type a number. Alt-click to reset");
         link(knob, id);
     }
@@ -443,20 +462,14 @@ private:
         for (size_t i = 0; i < keys.size(); ++i) {
             const auto number = juce::String(i + 1);
             const int place = static_cast<int>(i);
-            const bool built = i < sections().size();
-            const char* later[] = {"Digital Delay", "Digital Chorus"};
-            const juce::String name = built ? sections()[i].message : later[i - sections().size()];
-            addLettering(number + ". " + (built ? juce::String(sections()[i].title) : name.toUpperCase()),
-                         {255, 29 + place * 11, 108, 11}, 9.6f, 0.02f);
+            const juce::String name = sections()[i].message;
+            addLettering(number + ". " + sections()[i].title, {255, 29 + place * 11, 108, 11}, 9.6f, 0.02f);
             auto& key = keys[i];
-            addButton(key, "key" + number, name, name + (built ? " on or off" : ", coming in stage 3"),
+            addButton(key, "key" + number, name, name + " on or off",
                       {742 + place % 4 * 46, 22 + place / 4 * 52, 44, 50});
             key.draw = [this, number](auto& g, auto area, auto& b) {
                 drawKey(g, area, number, b.getToggleState() && power.getToggleState(), b);
             };
-            key.setEnabled(built);
-            if (!built)
-                continue;
             link(key, sections()[i].on);
             key.onStateChange = [this] { showState(); };
             key.touched = [this, i] { touch(sections()[i]); };
@@ -472,17 +485,19 @@ private:
         const auto number = juce::String(&section - sections().data() + 1);
         addLettering(number, {frame.getX() + 20, frame.getY() - 8, 12, 16}, 12.0f, 0.04f);
         addLettering(section.title, {frame.getX() + 34, frame.getY() - 8, 150, 16}, 12.0f, 0.04f);
-        int centre = frame.getX() + kColumn / 2;
+        const int columns = static_cast<int>(section.controls.size());
+        int column = 0;
         for (const auto& control : section.controls) {
-            if (control.kind == ControlPlace::dial) {
+            const int centre = frame.getX() + frame.getWidth() * (2 * column++ + 1) / (2 * columns);
+            if (control.kind == ControlPlace::dial || control.kind == ControlPlace::milliseconds) {
                 auto& knob = *dials.emplace_back(std::make_unique<Dial>());
-                addKnob(knob, control.id, control.name, centre, frame.getY());
+                addKnob(knob, control.id, control.name, centre, frame.getY(),
+                        control.kind == ControlPlace::milliseconds ? " ms" : "");
                 knob.setTitle(spoken(section, control));
                 knob.touched = [this, &section] { touch(section); };
             } else {
                 addSwitch(section, control, centre, frame.getY());
             }
-            centre += kColumn;
         }
     }
 
@@ -554,7 +569,7 @@ private:
     DotMatrix display;
     std::string lastTouched = "Overdrive";
     std::array<PanelButton, 8> keys;
-    PanelButton power, socket, mute;
+    PanelButton power, socket, output, mute;
     std::vector<std::unique_ptr<PanelButton>> switches;
     Dial inputLevel, master;
     std::vector<std::unique_ptr<Dial>> dials;

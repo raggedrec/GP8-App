@@ -10,7 +10,7 @@
 namespace {
 
 constexpr double kFadeSeconds = 0.010;   // POWER, INPUT and a host's own bypass
-constexpr double kGlideSeconds = 0.020;  // INPUT LEVEL and MASTER VOLUME
+constexpr double kGlideSeconds = 0.020;  // INPUT LEVEL
 constexpr float kMeterFloorDb = -100.0f;
 constexpr double kMeterFallDbPerSecond = 20.0;
 
@@ -46,6 +46,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout makeParameters() {
     all.add(button("eq_on", "EQUALIZER", false), dial("eq_hi", "EQUALIZER HI", 0, -50, 50),
             dial("eq_mid", "EQUALIZER MID", 0, -50, 50), dial("eq_lo", "EQUALIZER LO", 0, -50, 50),
             dial("eq_level", "EQUALIZER OUT LEVEL", 100));
+    version = 3;
+    // The knobs start as in two of the rack's own sounds, a delay and a chorus.
+    all.add(button("dd_on", "DELAY", false), dial("dd_level", "DELAY E.LEVEL", 59),
+            std::make_unique<juce::AudioParameterInt>(ParameterID("dd_time", version), "DELAY D.TIME", 0, 1000, 300,
+                                                      juce::AudioParameterIntAttributes().withLabel("ms")),
+            dial("dd_feedback", "DELAY F.BACK", 42));
+    all.add(button("dc_on", "CHORUS", false), dial("dc_rate", "CHORUS RATE", 38), dial("dc_depth", "CHORUS DEPTH", 58),
+            dial("dc_level", "CHORUS E.LEVEL", 100), dial("dc_predelay", "CHORUS PRE DELAY", 35),
+            dial("dc_feedback", "CHORUS F.BACK", 0));
+    all.add(std::make_unique<juce::AudioParameterChoice>(ParameterID("output_socket", version), "OUTPUT",
+                                                         juce::StringArray{"NORMAL", "LINE OUT"}, 0));
     return all;
 }
 
@@ -59,12 +70,15 @@ RackProcessor::RackProcessor()
       inputSocket(params.getRawParameterValue("input_socket")),
       inputLevel(params.getRawParameterValue("input_level")),
       masterVolume(params.getRawParameterValue("master_volume")),
+      outputSocket(params.getRawParameterValue("output_socket")),
       filter(settings("df_on", "df_sens", "df_cutoff", "df_q", "df_up")),
       compressor(settings("cs_on", "cs_attack", "cs_sustain")),
       overdrive(settings("od_on", "od_tone", "od_drive", "od_turbo")),
       distortion(settings("ds_on", "ds_tone", "ds_dist")),
       phaser(settings("ph_on", "ph_rate", "ph_depth", "ph_resonance")),
-      equalizer(settings("eq_on", "eq_hi", "eq_mid", "eq_lo", "eq_level")) {}
+      equalizer(settings("eq_on", "eq_hi", "eq_mid", "eq_lo", "eq_level")),
+      digitalDelay(settings("dd_on", "dd_level", "dd_time", "dd_feedback")),
+      digitalChorus(settings("dc_on", "dc_rate", "dc_depth", "dc_level", "dc_predelay", "dc_feedback")) {}
 
 const juce::String RackProcessor::getName() const { return branding::kProductName; }
 
@@ -76,7 +90,8 @@ bool RackProcessor::isBusesLayoutSupported(const BusesLayout& layout) const {
 
 unit::Knobs RackProcessor::knobs() const noexcept {
     const auto on = [this](Setting button) { return setting(button) > 0.5f; };
-    const auto at = [this](Setting knob) { return static_cast<double>(setting(knob)); };
+    // Every knob has whole numbers. JUCE keeps some of them a hair off, 58.999996 for 59.
+    const auto at = [this](Setting knob) { return std::round(static_cast<double>(setting(knob))); };
     unit::Knobs k;
     k.filter = {on(filter[0]), at(filter[1]), at(filter[2]), at(filter[3]), on(filter[4])};
     k.compressor = {on(compressor[0]), at(compressor[1]), at(compressor[2])};
@@ -84,15 +99,28 @@ unit::Knobs RackProcessor::knobs() const noexcept {
     k.distortion = {on(distortion[0]), at(distortion[1]), at(distortion[2])};
     k.phaser = {on(phaser[0]), at(phaser[1]), at(phaser[2]), at(phaser[3])};
     k.equalizer = {on(equalizer[0]), at(equalizer[1]), at(equalizer[2]), at(equalizer[3]), at(equalizer[4])};
-    k.socket = unit::Socket::send;
+    k.delay = {on(digitalDelay[0]), at(digitalDelay[1]), juce::roundToInt(at(digitalDelay[2])), at(digitalDelay[3])};
+    k.chorus = {on(digitalChorus[0]), at(digitalChorus[1]), at(digitalChorus[2]),
+                at(digitalChorus[3]), at(digitalChorus[4]), at(digitalChorus[5])};
+    k.masterVolume = at(masterVolume);
+    k.socket = on(outputSocket) ? unit::Socket::lineOut : unit::Socket::output;
     return k;
 }
 
 float RackProcessor::inputGain() const noexcept { return juce::Decibels::decibelsToGain(setting(inputLevel)); }
 
-// A plain gain for now. Stage 3 builds the rack's own volume circuit.
-float RackProcessor::masterGain() const noexcept {
-    return setting(masterVolume) / static_cast<float>(unit::kMasterUnity);
+// Until the echoes are 60 dB down. The delay and the chorus each repeat, and what the delay leaves goes round the chorus.
+double RackProcessor::getTailLengthSeconds() const {
+    constexpr double most = 20.0, wiring = 0.1;
+    const auto now = knobs();
+    const auto ringing = [](double seconds, double lossDb) { return seconds * (1.0 + 60.0 / lossDb); };
+    double tail = 0.0;
+    if (now.delay.on)
+        tail += ringing(now.delay.timeMs / 1000.0, unit::delayLossDb(now.delay.feedback));
+    if (now.chorus.on)
+        tail += ringing((unit::chorusPreDelayMs(now.chorus.preDelay) + unit::chorusDepthMs(now.chorus.depth)) / 1000.0,
+                        unit::chorusLossDb(now.chorus.feedback));
+    return std::min(tail, most) + wiring;
 }
 
 float RackProcessor::Delay::next(float in) noexcept {
@@ -113,11 +141,10 @@ void RackProcessor::prepareToPlay(double sampleRate, int maxBlock) {
         d.prepare(rack.latencySamples());
     for (auto& d : dry)
         d.assign(static_cast<size_t>(block), 0.0f);
-    wet.assign(static_cast<size_t>(block), 0.0f);
-    wetRight = wet;
+    for (auto& w : wet)
+        w.assign(static_cast<size_t>(block), 0.0f);
 
     level.reset(sampleRate, kGlideSeconds);
-    volume.reset(sampleRate, kGlideSeconds);
     for (auto* fade : {&powerFade, &socketFade, &sidesFade})
         fade->reset(sampleRate, kFadeSeconds);
     jump = true;
@@ -132,7 +159,7 @@ void RackProcessor::processBlockBypassed(juce::AudioBuffer<float>& audio, juce::
 
 void RackProcessor::play(juce::AudioBuffer<float>& audio, bool bypassed) noexcept {
     const juce::ScopedNoDenormals noDenormals;
-    if (wet.empty()) {  // not prepared
+    if (wet[0].empty()) {  // not prepared
         audio.clear();
         return;
     }
@@ -140,13 +167,12 @@ void RackProcessor::play(juce::AudioBuffer<float>& audio, bool bypassed) noexcep
         jump ? knob.setCurrentAndTargetValue(value) : knob.setTargetValue(value);
     };
     turnTo(level, inputGain());
-    turnTo(volume, masterGain());
     turnTo(powerFade, setting(power) > 0.5f && !bypassed ? 1.0f : 0.0f);
     turnTo(socketFade, setting(inputSocket) > 0.5f ? 1.0f : 0.0f);
     turnTo(sidesFade, bypassed ? 1.0f : 0.0f);
     jump = false;
     rack.setKnobs(knobs());
-    const int chunk = static_cast<int>(wet.size());
+    const int chunk = static_cast<int>(wet[0].size());
     for (int start = 0; start < audio.getNumSamples(); start += chunk)
         processChunk(audio, start, std::min(chunk, audio.getNumSamples() - start));
 }
@@ -164,7 +190,7 @@ void RackProcessor::processChunk(juce::AudioBuffer<float>& audio, int start, int
         const float socket = socketFade.getNextValue(), apart = sidesFade.getNextValue();
         const float driven = (side[0] + socket * (side[1] - side[0])) * level.getNextValue();
         peak = std::max(peak, std::abs(driven));
-        wet[i] = driven * toVolts;
+        wet[0][i] = driven * toVolts;
         const float guitar = late[0] + socket * (late[1] - late[0]);
         for (int c = 0; c < 2; ++c)
             dry[c][i] = guitar + apart * (late[c] - guitar);
@@ -180,15 +206,20 @@ void RackProcessor::processChunk(juce::AudioBuffer<float>& audio, int start, int
             rack.reset();
             rack.setKnobs(knobs());
         }
-        rack.process(wet.data(), wetRight.data(), count);
+        rack.process(wet[0].data(), wet[1].data(), count);
     }
     rackAwake = audible;
 
+    // With only one jack used, the rack joins both sides in it, half of each.
+    const bool mono = audio.getNumChannels() < 2;
     for (size_t i = 0; i < samples; ++i) {
-        const float gain = volume.getNextValue() / toVolts, on = powerFade.getNextValue();
-        const float rackOut = audible ? juce::jlimit(-ceiling, ceiling, wet[i] * gain) : 0.0f;
-        for (auto& out : dry)
-            out[i] += on * (rackOut - out[i]);
+        const float on = powerFade.getNextValue();
+        const float half = 0.5f * (wet[0][i] + wet[1][i]);
+        for (size_t c = 0; c < 2; ++c) {
+            const float volts = mono ? half : wet[c][i];
+            const float rackOut = audible ? juce::jlimit(-ceiling, ceiling, volts / toVolts) : 0.0f;
+            dry[c][i] += on * (rackOut - dry[c][i]);
+        }
     }
     for (int channel = 0; channel < audio.getNumChannels(); ++channel)
         audio.copyFrom(channel, start, dry[channel % 2].data(), count);

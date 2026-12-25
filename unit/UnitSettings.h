@@ -68,7 +68,6 @@ inline constexpr double kPhaserListenSeconds = 0.070;      // Our choice: the NE
 
 // Between the computer and the rack.
 inline constexpr double kVoltsAtFullScale = 4.36;      // Our choice: a full-scale sample is a +12 dBu peak
-inline constexpr double kMasterUnity = 70.0;           // Published: -20 dBm in gives -20 dBm out at MASTER VOLUME 70
 inline constexpr double kCeiling = 0.891;              // Our choice: output never passes -1 dB below full scale
 
 }  // namespace unit

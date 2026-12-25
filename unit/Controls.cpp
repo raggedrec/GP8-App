@@ -146,6 +146,17 @@ ChorusGains chorusGains(double feedback, double level) {
     return {first[0], first[1], second[0]};
 }
 
+double delayLossDb(double feedback0to100) {
+    constexpr double leastDb = 3.6;  // at F.BACK 100: ngspice, tools/make_reference.py
+    const auto gain = [](double knob) { return delayGains(delayVolts(knob), 0.0).feedback; };
+    return leastDb + 20.0 * std::log10(gain(100.0) / gain(feedback0to100));
+}
+double chorusLossDb(double feedback0to100) {
+    constexpr double leastDb = 0.19;  // the same
+    const auto gain = [](double knob) { return chorusGains(delayVolts(knob), 0.0).feedback; };
+    return leastDb + 20.0 * std::log10(gain(100.0) / gain(feedback0to100));
+}
+
 double chorusHz(double rate0to100) {
     return kChorusSlowestHz * std::pow(kChorusFastestHz / kChorusSlowestHz, rate0to100 / 100.0);
 }

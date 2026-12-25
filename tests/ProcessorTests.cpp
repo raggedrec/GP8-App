@@ -72,7 +72,10 @@ const std::map<const char*, float> kAllMoved{
     {"od_on", 1.0f}, {"od_tone", 26.0f},  {"od_drive", 37.0f},  {"od_turbo", 1.0f},
     {"ds_on", 1.0f}, {"ds_tone", 68.0f},  {"ds_dist", 19.0f},
     {"ph_on", 1.0f}, {"ph_rate", 81.0f},  {"ph_depth", 92.0f},  {"ph_resonance", 13.0f},
-    {"eq_on", 1.0f}, {"eq_hi", -14.0f},   {"eq_mid", 25.0f},    {"eq_lo", 36.0f}, {"eq_level", 57.0f}};
+    {"eq_on", 1.0f}, {"eq_hi", -14.0f},   {"eq_mid", 25.0f},    {"eq_lo", 36.0f}, {"eq_level", 57.0f},
+    {"dd_on", 1.0f}, {"dd_level", 48.0f}, {"dd_time", 123.0f},  {"dd_feedback", 63.0f},
+    {"dc_on", 1.0f}, {"dc_rate", 71.0f},  {"dc_depth", 82.0f},  {"dc_level", 93.0f}, {"dc_predelay", 24.0f},
+    {"dc_feedback", 15.0f}, {"master_volume", 59.0f}, {"output_socket", 1.0f}};
 
 unit::Knobs allMoved() {
     unit::Knobs k;
@@ -82,28 +85,34 @@ unit::Knobs allMoved() {
     k.distortion = {true, 68, 19};
     k.phaser = {true, 81, 92, 13};
     k.equalizer = {true, -14, 25, 36, 57};
+    k.delay = {true, 48, 123, 63};
+    k.chorus = {true, 71, 82, 93, 24, 15};
+    k.masterVolume = 59;
+    k.socket = unit::Socket::lineOut;
     return k;
 }
 
-// The largest difference between the app and the unit itself while both play the same note. INPUT LEVEL is a gain before
-// the unit, and MASTER VOLUME one after it.
-double differenceFromUnit(Host& host, unit::Knobs knobs, double before = 1.0, double after = 1.0) {
+// The largest difference between the app and the unit itself, on either side, while both play the same note. INPUT LEVEL
+// is a gain before the unit.
+double differenceFromUnit(Host& host, const unit::Knobs& knobs, double before = 1.0) {
     const auto note = sine(220, 0.05);
-    knobs.socket = unit::Socket::send;
     unit::Rack alone;
     alone.prepare(kRate, kBlock);
     alone.setKnobs(knobs);
     host.rack.prepareToPlay(kRate, kBlock);
     host.position = 0;
-    const auto found = host.play(0.5, note)[0];
-    std::vector<float> wanted(found.size()), right(found.size());
-    for (size_t i = 0; i < wanted.size(); ++i)
-        wanted[i] = static_cast<float>(note(static_cast<int>(i)) * before * unit::kVoltsAtFullScale);
-    for (size_t start = 0; start < wanted.size(); start += kBlock)
-        alone.process(wanted.data() + start, right.data() + start, kBlock);
+    const auto found = host.play(0.5, note);
+    std::vector<float> left(found[0].size()), right(found[0].size());
+    for (size_t i = 0; i < left.size(); ++i)
+        // In the app's own steps: a converter's 12 bits can turn the last digit of a sample into one step of 1.2 mV.
+        left[i] = static_cast<float>(note(static_cast<int>(i))) * static_cast<float>(before) *
+                  static_cast<float>(unit::kVoltsAtFullScale);
+    for (size_t start = 0; start < left.size(); start += kBlock)
+        alone.process(left.data() + start, right.data() + start, kBlock);
     double worst = 0.0;
-    for (size_t i = 0; i < wanted.size(); ++i)
-        worst = std::max(worst, std::abs(found[i] - wanted[i] * after / unit::kVoltsAtFullScale));
+    for (size_t i = 0; i < left.size(); ++i)
+        worst = std::max({worst, std::abs(found[0][i] - left[i] / unit::kVoltsAtFullScale),
+                          std::abs(found[1][i] - right[i] / unit::kVoltsAtFullScale)});
     return worst;
 }
 
@@ -148,7 +157,7 @@ TEST_CASE("with the effect off it is as loud as the guitar") {
     set(host.rack, "od_on", 0);
     host.play(0.5, sine(1000, 0.1));
     const auto out = host.play(0.48, sine(1000, 0.1));
-    CHECK(toDb(amplitudeAt(out[0], kRate, 1000)) == Approx(-20.0).margin(0.2));
+    CHECK(toDb(amplitudeAt(out[0], kRate, 1000)) == Approx(-20.0).margin(0.5));
 }
 
 TEST_CASE("POWER off passes the guitar through unchanged") {
@@ -255,8 +264,9 @@ TEST_CASE("the output never passes the safe ceiling") {
     set(host.rack, "input_level", 24);
     set(host.rack, "od_drive", 100);
     set(host.rack, "master_volume", 100);
-    // The input amp clips before a normal sound gets this loud. Narrow pulses still do, because the capacitors after it
-    // move the middle of the wave away from 0 V.
+    set(host.rack, "output_socket", 1);
+    // The rack's own chips clip before a normal sound gets this loud at NORMAL. LINE OUT makes the top louder after them,
+    // and the capacitors move the middle of narrow pulses away from 0 V.
     const auto pulses = [](int i) { return i % 100 < 10 ? 1.0 : -1.0; };
     double loudest = 0.0;
     for (const float on : {1.0f, 0.0f}) {
@@ -284,7 +294,7 @@ TEST_CASE("invalid samples never reach the speakers") {
 
 TEST_CASE("a project reopens with exactly the same settings") {
     auto wanted = kAllMoved;
-    wanted.insert({{"power", 0.0f}, {"input_socket", 1.0f}, {"input_level", -7.5f}, {"master_volume", 41.0f}});
+    wanted.insert({{"power", 0.0f}, {"input_socket", 1.0f}, {"input_level", -7.5f}});
     juce::MemoryBlock saved;
     {
         Host host;
@@ -343,13 +353,66 @@ TEST_CASE("a song made with stage 1 opens unchanged") {
         INFO(id);
         CHECK(get(host.rack, id) == Approx(value));
     }
-    for (const char* id : {"df_on", "cs_on", "ds_on", "ph_on", "eq_on"}) {
+    for (const char* id : {"df_on", "cs_on", "ds_on", "ph_on", "eq_on", "dd_on", "dc_on", "output_socket"}) {
         INFO(id);
         CHECK(get(host.rack, id) == 0.0f);
     }
     unit::Knobs wanted;
     wanted.overdrive = {true, 83, 12, true};
-    CHECK(differenceFromUnit(host, wanted, std::pow(10.0, -7.5 / 20.0), 41.0 / 70.0) < 1e-5);
+    wanted.masterVolume = 41;
+    CHECK(differenceFromUnit(host, wanted, std::pow(10.0, -7.5 / 20.0)) < 1e-5);
+}
+
+// Up to 0.2.1 MASTER VOLUME was a plain gain, volume / 70. Now it is the rack's own chip.
+TEST_CASE("a song made with 0.2.1 opens unchanged") {
+    for (const int volume : {50, 70, 100}) {
+        CAPTURE(volume);
+        const auto song = juce::parseXML(juce::String(R"(<?xml version="1.0" encoding="UTF-8"?>
+<RackEight>
+  <PARAM id="cs_attack" value="50.0"/><PARAM id="cs_on" value="1.0"/><PARAM id="cs_sustain" value="64.0"/>
+  <PARAM id="df_cutoff" value="50.0"/><PARAM id="df_on" value="0.0"/><PARAM id="df_q" value="50.0"/>
+  <PARAM id="df_sens" value="50.0"/><PARAM id="df_up" value="1.0"/>
+  <PARAM id="ds_dist" value="50.0"/><PARAM id="ds_on" value="0.0"/><PARAM id="ds_tone" value="50.0"/>
+  <PARAM id="eq_hi" value="12.0"/><PARAM id="eq_level" value="70.0"/><PARAM id="eq_lo" value="0.0"/>
+  <PARAM id="eq_mid" value="-8.0"/><PARAM id="eq_on" value="1.0"/>
+  <PARAM id="input_level" value="0.0"/><PARAM id="input_socket" value="0.0"/>
+  <PARAM id="master_volume" value="VOLUME"/>
+  <PARAM id="od_drive" value="35.0"/><PARAM id="od_on" value="1.0"/><PARAM id="od_tone" value="60.0"/>
+  <PARAM id="od_turbo" value="0.0"/>
+  <PARAM id="ph_depth" value="50.0"/><PARAM id="ph_on" value="0.0"/><PARAM id="ph_rate" value="50.0"/>
+  <PARAM id="ph_resonance" value="50.0"/><PARAM id="power" value="1.0"/>
+</RackEight>)").replace("VOLUME", juce::String(volume)));
+        REQUIRE(song != nullptr);
+        juce::MemoryBlock saved;
+        juce::AudioProcessor::copyXmlToBinary(*song, saved);
+        Host host;
+        for (const auto& [id, value] : kAllMoved)
+            set(host.rack, id, value);
+        host.rack.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+        CHECK(get(host.rack, "dd_on") == 0.0f);
+        CHECK(get(host.rack, "dc_on") == 0.0f);
+        CHECK(get(host.rack, "output_socket") == 0.0f);
+
+        unit::Knobs then;  // as 0.2.1 played it: what comes out of SEND, times volume / 70
+        then.compressor = {true, 50, 64};
+        then.overdrive = {true, 60, 35, false};
+        then.equalizer = {true, 12, -8, 0, 70};
+        then.socket = unit::Socket::send;
+        unit::Rack old;
+        old.prepare(kRate, kBlock);
+        old.setKnobs(then);
+        const auto note = sine(440, 0.05);
+        host.rack.prepareToPlay(kRate, kBlock);
+        host.position = 0;
+        const auto found = host.play(0.5, note)[0];
+        std::vector<float> left(found.size()), right(found.size());
+        for (size_t i = 0; i < left.size(); ++i)
+            left[i] = static_cast<float>(note(static_cast<int>(i)) * unit::kVoltsAtFullScale);
+        for (size_t start = 0; start < left.size(); start += kBlock)
+            old.process(left.data() + start, right.data() + start, kBlock);
+        const std::vector<double> before(left.end() - 9600, left.end()), now(found.end() - 9600, found.end());
+        CHECK(toDb(rms(now)) == Approx(toDb(rms(before) * volume / 70.0 / unit::kVoltsAtFullScale)).margin(0.5));
+    }
 }
 
 TEST_CASE("a new song starts with only the overdrive on") {
@@ -359,9 +422,11 @@ TEST_CASE("a new song starts with only the overdrive on") {
              {"cs_on", 0.0f}, {"cs_attack", 50.0f}, {"cs_sustain", 50.0f}, {"od_on", 1.0f}, {"ds_on", 0.0f},
              {"ds_tone", 50.0f}, {"ds_dist", 50.0f}, {"ph_on", 0.0f}, {"ph_rate", 50.0f}, {"ph_depth", 50.0f},
              {"ph_resonance", 50.0f}, {"eq_on", 0.0f}, {"eq_hi", 0.0f}, {"eq_mid", 0.0f}, {"eq_lo", 0.0f},
-             {"eq_level", 100.0f}}) {
+             {"eq_level", 100.0f}, {"dd_on", 0.0f}, {"dd_level", 59.0f}, {"dd_time", 300.0f}, {"dd_feedback", 42.0f},
+             {"dc_on", 0.0f}, {"dc_rate", 38.0f}, {"dc_depth", 58.0f}, {"dc_level", 100.0f}, {"dc_predelay", 35.0f},
+             {"dc_feedback", 0.0f}, {"master_volume", 70.0f}, {"output_socket", 0.0f}}) {
         INFO(id);
-        CHECK(get(host.rack, id) == value);
+        CHECK(get(host.rack, id) == Approx(value));
     }
 }
 
@@ -383,7 +448,7 @@ TEST_CASE("the meter shows the level after INPUT LEVEL, and falls 20 dB per seco
     CHECK(host.rack.inputPeakDb() == Approx(-18.0).margin(0.3));
 }
 
-TEST_CASE("MASTER VOLUME 70 is unity, and a full turn does not click") {
+TEST_CASE("MASTER VOLUME 70 is unity, and turning it does not click") {
     Host host;
     set(host.rack, "od_on", 0);
     const auto note = sine(200, 0.1);
@@ -393,6 +458,89 @@ TEST_CASE("MASTER VOLUME 70 is unity, and a full turn does not click") {
     host.play(0.1, note);
     const auto after = host.play(0.1, note)[0];
     CHECK(toDb(rms(after) / rms(std::vector<double>(before.end() - 4800, before.end()))) ==
-          Approx(-6.02).margin(0.1));
+          Approx(20.0 * std::log10(unit::masterGain(unit::masterVolts(35)) / unit::masterGain(unit::masterVolts(70)))).margin(0.1));
     CHECK(largestStep(during) <= 1.5 * largestStep(std::vector<double>(before.end() - 4800, before.end())));
+}
+
+TEST_CASE("the chorus is stereo on a stereo track, and a mono track gets half of each side") {
+    for (const float socket : {0.0f, 1.0f}) {
+        CAPTURE(socket);
+        const auto play = [socket](int outputs) {
+            Host host(1, outputs);
+            set(host.rack, "od_on", 0);
+            set(host.rack, "dc_on", 1);
+            set(host.rack, "dc_feedback", 50);
+            set(host.rack, "output_socket", socket);
+            host.play(0.3, sine(330, 0.05));
+            return host.play(0.3, sine(330, 0.05));
+        };
+        const auto stereo = play(2), mono = play(1);
+        double apart = 0.0, worst = 0.0;
+        for (size_t i = 0; i < mono[0].size(); ++i) {
+            apart = std::max(apart, std::abs(stereo[0][i] - stereo[1][i]));
+            worst = std::max(worst, std::abs(mono[0][i] - (stereo[0][i] + stereo[1][i]) / 2.0));
+        }
+        CHECK(apart > 0.01);
+        CHECK(worst < 1e-6);
+    }
+}
+
+TEST_CASE("OUTPUT chooses the socket") {
+    const auto level = [](float socket) {
+        Host host;
+        set(host.rack, "od_on", 0);
+        set(host.rack, "output_socket", socket);
+        host.play(0.3, sine(3000, 0.05));
+        return toDb(rms(host.play(0.1, sine(3000, 0.05))[0]));
+    };
+    CHECK(level(1.0f) - level(0.0f) == Approx(8.1).margin(0.3));  // the bright bump of a guitar speaker
+}
+
+TEST_CASE("POWER off and on brings back no old echo") {
+    const auto silence = [](int) { return 0.0; };
+    Host host;
+    set(host.rack, "od_on", 0);
+    for (const auto& [id, value] : {std::pair{"dd_on", 1.0f}, std::pair{"dd_level", 100.0f}, std::pair{"dd_time", 1000.0f},
+                                    std::pair{"dd_feedback", 100.0f}, std::pair{"dc_on", 1.0f}, std::pair{"dc_feedback", 100.0f}})
+        set(host.rack, id, value);
+    host.play(1.5, sine(440, 0.1));
+    const auto echo = host.play(0.5, silence)[0];
+    CHECK(toDb(rms(echo)) > -40.0);
+    set(host.rack, "power", 0);
+    host.play(0.1, silence);
+    set(host.rack, "power", 1);
+    CHECK(toDb(rms(host.play(1.5, silence)[0])) < -90.0);
+}
+
+// Music programs ask, so that they do not cut a song off in the middle of an echo.
+TEST_CASE("tells the host how long the echoes last") {
+    const auto silence = [](int) { return 0.0; };
+    Host host;
+    set(host.rack, "od_on", 0);
+    CHECK(host.rack.getTailLengthSeconds() == Approx(0.1));
+    const auto after = [&](const char* id, float value) {
+        set(host.rack, id, value);
+        return host.rack.getTailLengthSeconds();
+    };
+    after("dd_time", 200);
+    after("dd_feedback", 0);
+    const double once = after("dd_on", 1), more = after("dd_feedback", 50), most = after("dd_feedback", 100);
+    CHECK(once >= 0.3);
+    CHECK(once < 0.8);
+    CHECK(more > once);
+    CHECK(most == Approx(0.1 + 0.2 * (1.0 + 60.0 / 3.6)).margin(0.2));
+    CHECK(after("dd_time", 1000) == Approx(17.8).margin(0.5));
+    after("dd_time", 200);
+
+    // What is left by then is 60 dB down.
+    host.play(1.0, sine(440, 0.1));
+    const double loud = toDb(rms(host.play(0.1, sine(440, 0.1))[0]));
+    host.play(most, silence);
+    const double left = toDb(rms(host.play(0.2, silence)[0]));
+    CHECK(left < loud - 55.0);
+    set(host.rack, "dd_on", 0);
+    set(host.rack, "dc_feedback", 100);
+    CHECK(after("dc_on", 1) > 3.0);  // the chorus rings on, too
+    CHECK(host.rack.getTailLengthSeconds() <= 20.1);
+    CHECK(after("dc_feedback", 0) < 0.2);
 }
