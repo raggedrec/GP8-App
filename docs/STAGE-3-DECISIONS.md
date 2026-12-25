@@ -70,3 +70,7 @@ If the last column is empty, being wrong costs nothing you could hear or see.
 | The app rounds every knob to a whole number | JUCE keeps some a hair off, 58.999996 for 59, and a 12-bit converter can turn that into a step | |
 | `bench` measures five factory sounds whole. Country Pickin is no longer one of them | They now include their delay and chorus | |
 | The final review came before the Mac and Windows builds, not after | Mac time costs ten times as much, and the review usually changes something | |
+| C244 and R520, and C295 and R590, are in the feedback's circuit files, not in those of the noise reduction | They belong to the feedback's path. The sum is the same | |
+| `tools/converter_level.cir` measures a converter's level in ngspice only | It is a check, not part of the rack | |
+| `tools/build_on_mac.sh` builds, tests and installs everything on a Mac | GitHub's free minutes can run out | |
+| Version 0.3.0 did not start the Mac and Windows builds on GitHub by itself | GitHub had stopped all builds at a budget of $0 | Someone has to start them by hand once there are minutes again |
