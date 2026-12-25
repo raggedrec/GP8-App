@@ -916,6 +916,10 @@ RackEditor::RackEditor(RackProcessor& rack) : AudioProcessorEditor(rack), face(s
 
 RackEditor::~RackEditor() = default;
 
+int widthOnScreen(int width, int height, int roomAcross, int roomDown) {
+    return std::max(kWidth * 3 / 4, std::min({width, roomAcross, roomDown * kWidth / height}));
+}
+
 void RackEditor::setShape(int height) {
     auto& limits = *getConstrainer();
     limits.setSizeLimits(kWidth * 3 / 4, height * 3 / 4, kWidth * 2, height * 2);
@@ -933,8 +937,8 @@ void RackEditor::setShape(int height) {
     if (display == nullptr)
         return;
     const auto screen = display->userBounds.toNearestInt();
-    if (const int tooTall = window->getHeight() - screen.getHeight(); tooTall > 0)
-        fit(std::max(kWidth * 3 / 4, (getHeight() - tooTall) * kWidth / height));
+    fit(widthOnScreen(getWidth(), height, screen.getWidth() - (window->getWidth() - getWidth()),
+                      screen.getHeight() - (window->getHeight() - getHeight())));
     window->setTopLeftPosition(window->getBounds().constrainedWithin(screen).getPosition());
 }
 

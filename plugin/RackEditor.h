@@ -5,6 +5,9 @@
 
 #include <memory>
 
+// How wide the rack can be, at most as wide as now, in the room that a screen has for it. Its height goes with 1100 across.
+int widthOnScreen(int width, int height, int roomAcross, int roomDown);
+
 class RackEditor : public juce::AudioProcessorEditor {
 public:
     explicit RackEditor(RackProcessor& rack);

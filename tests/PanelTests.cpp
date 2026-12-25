@@ -420,6 +420,15 @@ TEST_CASE("a click leaves the keyboard to the music program and to the dial") {
     CHECK(panel.part("dial").getMouseClickGrabsKeyboardFocus());
 }
 
+TEST_CASE("the app's window gets narrower on a screen that is too low or too narrow") {
+    CHECK(widthOnScreen(1100, 680, 3440, 1380) == 1100);
+    CHECK(widthOnScreen(1100, 680, 1440, 600) == 970);   // too low
+    CHECK(widthOnScreen(1100, 680, 1024, 715) == 1024);  // too narrow
+    CHECK(widthOnScreen(1100, 680, 1024, 600) == 970);   // both
+    CHECK(widthOnScreen(1100, 680, 640, 400) == 825);    // as narrow as it gets
+    CHECK(widthOnScreen(825, 680, 640, 400) == 825);
+}
+
 TEST_CASE("opening the drawer keeps the app's window on the screen") {
     Panel panel;
     juce::DocumentWindow window("Rack Eight", juce::Colours::black, 0, false);
@@ -430,9 +439,9 @@ TEST_CASE("opening the drawer keeps the app's window on the screen") {
     window.setTopLeftPosition(screen.getX() + 5, screen.getBottom() - window.getHeight() - 5);
     const int width = panel.editor->getWidth();
     panel.click("all_knobs");
-    CHECK(screen.contains(window.getBounds()));
+    CHECK((screen.contains(window.getBounds()) || panel.editor->getWidth() == 825));
     CHECK(panel.editor->getHeight() == juce::roundToInt(panel.editor->getWidth() * 680 / 1100.0));
-    if (screen.getHeight() > 720)
+    if (screen.getHeight() > 720 && screen.getWidth() > 1110)
         CHECK(panel.editor->getWidth() == width);
     // Too tall for any screen: narrower, so that all of it can be seen.
     panel.click("all_knobs");
