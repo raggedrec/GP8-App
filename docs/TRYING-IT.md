@@ -93,7 +93,7 @@ Please also note anything that crackles, clicks or feels late under your fingers
 
 ## 5. How much of the computer it uses
 
-With all six effects on, expect about half of one processor core. Most sounds use two to four effects and take less. The phaser alone takes about a fifth. An effect that is off takes almost nothing.
+More than it should, for now. With all six effects on it takes between half and four fifths of one processor core, and on the slowest machine it was tested on, the sound would break up at 128 samples. Most sounds use two to four effects and take between a tenth and a half. The phaser is the heaviest, at a quarter to a third. An effect that is off takes little.
 
 Set your interface to 44.1 or 48 kHz. At 96 kHz the calculation has more to do, and with everything on it can fall behind.
 

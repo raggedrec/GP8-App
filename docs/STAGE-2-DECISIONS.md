@@ -4,25 +4,34 @@ The plan did not settle these, or turned out wrong. Any of them can be changed. 
 
 ## The computer load is over the design's goal
 
-The design asked for all eight effects within 25% of one processor core. The six analog ones already take about twice that with everything on. Nothing breaks up: the slowest moment stays below 100%. Percent of one core, 48 kHz, 128 samples, strumming hard. The build machine is shared and its speed swings, so each row is the calmest of four runs:
+The design asked for all eight effects within 25% of one processor core. The six analog ones already take two to three times that with everything on. **On GitHub's Mac the slowest moment passed 100%, which means a dropout at 128 samples.** Factory sounds stay below 100% everywhere, but the phased one takes 42 to 45% on GitHub's Mac and Windows machines, not 25%.
 
-| | Build machine, average | Slowest moment | Mac | Windows |
-|---|---|---|---|---|
-| Every effect off | 3.4 | 3.7 | | |
-| Dynamic Filter alone | 5.5 | 7.0 | | |
-| Compressor alone | 7.3 | 8.8 | | |
-| Overdrive alone, Turbo ON / OFF | 12.9 / 11.1 | 15.8 / 14.8 | | |
-| Distortion alone | 8.8 | 11.5 | | |
-| Phaser alone | 23.7 | 31.3 | | |
-| Equalizer alone | 6.1 | 6.7 | | |
-| Factory sound A-2-2, clean | 9.2 | 10.5 | | |
-| Factory sound A-1-5, lead | 20.6 | 32.7 | | |
-| Factory sound A-1-4, phased (goal: 25) | 28.7 | 32.0 | | |
-| All six, Turbo ON / OFF | 44.3 / 45.9 | 57.4 / 54.5 | | |
-| All six, INPUT LEVEL +24 | 49.5 | 59.6 | | |
-| All six, silence after playing | 32.1 | 52.3 | | |
+Percent of one core, 48 kHz, 128 samples, strumming hard. All three are shared, virtual machines whose speed swings, so an ordinary computer may well do better. The build machine's rows are the calmest of four runs, the other two were measured once, with version 0.2.0. Average / slowest moment:
 
-The phaser is the dearest because its eight stages all depend on each other, so 28 voltages are solved together, about twice per sample. Three ways to speed up the solver were built and measured, and none of them helped. Running the phaser at half its rate would halve its load, but puts its treble up to 2 dB off. What is left is a simplified phaser, and that is the owner's decision, not the builder's.
+| | Build machine | GitHub's Mac | GitHub's Windows |
+|---|---|---|---|
+| Every effect off | 3.4 / 3.7 | 4.3 / 11.5 | 5.8 / 6.7 |
+| Dynamic Filter alone | 5.5 / 7.0 | 7.3 / 16.6 | 9.5 / 11.8 |
+| Compressor alone | 7.3 / 8.8 | 8.9 / 20.3 | 13.2 / 15.8 |
+| Overdrive alone, Turbo ON | 12.9 / 15.8 | 18.3 / 42.1 | 23.6 / 28.4 |
+| Overdrive alone, Turbo OFF | 11.1 / 14.8 | 15.4 / 37.6 | 21.2 / 28.0 |
+| Distortion alone | 8.8 / 11.5 | 10.1 / 26.3 | 13.7 / 15.5 |
+| Phaser alone | 23.7 / 31.3 | 33.2 / 69.0 | 33.5 / 34.8 |
+| Equalizer alone | 6.1 / 6.7 | 7.4 / 17.6 | 9.4 / 10.2 |
+| Factory sound A-2-2, clean | 9.2 / 10.5 | 11.9 / 30.2 | 16.5 / 19.4 |
+| Factory sound A-1-5, lead | 20.6 / 32.7 | 26.1 / 52.6 | 35.0 / 40.4 |
+| Factory sound A-1-4, phased (goal: 25) | 28.7 / 32.0 | 41.8 / 79.0 | 44.5 / 47.8 |
+| All six, Turbo ON | 44.3 / 57.4 | 70.5 / **133.4** | 80.5 / 86.4 |
+| All six, Turbo OFF | 45.9 / 54.5 | 66.5 / **105.6** | 78.0 / 86.4 |
+| All six, INPUT LEVEL +24 | 49.5 / 59.6 | 65.5 / 92.1 | 77.7 / 86.3 |
+| All six, silence after playing | 32.1 / 52.3 | 43.2 / 98.2 | 53.2 / 79.6 |
+
+The phaser is the dearest because its eight stages all depend on each other, so 28 voltages are solved together, about twice per sample. Three ways to speed up the solver were built and measured, and none of them helped. Running the phaser at half its rate would halve its load, but puts its treble up to 2 dB off. Two things are left:
+
+1. **Have the build turn each circuit file into its own program code.** Today one general solver follows lists that say which numbers to combine, for every circuit alike. Code written for one circuit skips the lists. It would be the same calculation with the same sound. How much it gains is not known until it is tried on the phaser.
+2. **A simplified phaser.** That gives up part of the full circuit model, so it is the owner's decision, not the builder's.
+
+Stage 3 adds two more effects, so this has to be settled before it.
 
 ## Decisions you might want to change
 
