@@ -1,0 +1,10 @@
+R262 in r2 20k
+R263 in r1 10k
+X61a 0 r1 r3 opamp
+R111 r1 d 10k
+R260 d r2 10k
+D22 d r3 S133
+D23 r3 r1 S133
+C132 r3 r1 10p
+X62a 0 r2 out opamp
+R261 r2 out 100k

@@ -18,6 +18,24 @@ inline constexpr double kOptoMaxOhms = 5e6;            // Estimate: resistance i
 // The gain chips (M5241L).
 inline constexpr double kToneChipBeta = 100.0;         // Estimate: how many times less than the signal the pins draw
 
+// The gain chips (uPC1252H2), which overload when input x (1 + gain) passes this.
+inline constexpr double kCompressorChipAmps = 2.25e-3;  // Derived: 5.6K at pin 5 (R128), and NEC's data sheet
+inline constexpr double kDistortionChipAmps = 4.67e-3;  // Derived: 2.7K at pin 5 (R185)
+
+// The UP / DOWN switch in the filter (IC64, a 4066).
+inline constexpr double kAnalogSwitchOhms = 100.0;     // Estimate: typical while it is on
+
+// The phaser's moving stages (IR3109), and the voltage at their pin 9.
+inline constexpr double kPhaserStageHzFarads = 250.0 * 240e-12;  // Published: 250 Hz with 240 pF at 0 V
+inline constexpr double kPhaserVoltsPerOctave = 0.019;           // Published
+inline constexpr double kPhaserRestVolts = -0.073;     // Fitted: trimmer VR7, to the waveform on service notes page 9
+inline constexpr double kPhaserRestOhms = 53.5e3;      // Derived: R376 and what VR7, R361 and R362 add to it
+
+// The phaser's noise reduction (NE572).
+inline constexpr double kNoiseInputOhms = 22.27e3;     // Derived: 22K outside (R222, R226), and NE572 data sheet
+inline constexpr double kNoiseLeastAmps = 0.1e-6;      // Estimate: what the rectifier finds in silence
+inline constexpr double kNoiseMostAmps = 300e-6;       // Published
+
 // How fast knobs and switches act.
 inline constexpr double kToneKnobSeconds = 0.0221;     // Derived: 4.7K x 4.7 uF, page 10
 inline constexpr double kDriveKnobSeconds = 0.0074;    // Derived: the same, loaded by R314 and R317, page 12

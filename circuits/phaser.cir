@@ -1,0 +1,98 @@
+.param squeeze=0.05 expand=0.05 stage=-0.05 resonance=0.0001
+VP p15 0 15
+VM m15 0 -15
+C107 in a1 0.047u
+R212 a1 a 100k
+X57a 0 a w1 opamp
+R218 a w1 10k
+C173 fb fb1 0.047u
+R217 fb1 a 10k
+C111 w1 b1 1u
+R219 b1 b 100k
+C113 b1 b2 0.0022u
+R220 b2 b 22k
+V25 v25 0 2.5
+X57b v25 b w2 opamp
+R213 b m 47k
+R214 m w2 47k
+C109 m 0 47u
+RD20 w2 zz 50
+D20 zz b Z43PAIR
+D21 b zz Z43PAIR
+C117 w2 g1 10u
+R224 g1 g2 28.8k
+X58a g2 b amp gain={squeeze} most=140u
+C122 w2 p0 1u
+C123 p0 s1 470p
+RI1 p0 t1 68k
+RF1 p1 t1 68k
+RG1 t1 0 560
+X59a t1 s1 ota gm={stage}
+X59e s1 p1 p1 opamp
+C124 p1 s2 470p
+RI2 p1 t2 68k
+RF2 p2 t2 68k
+RG2 t2 0 560
+X59b t2 s2 ota gm={stage}
+X59f s2 p2 p2 opamp
+C125 p2 s3 470p
+RI3 p2 t3 68k
+RF3 p3 t3 68k
+RG3 t3 0 560
+X59c t3 s3 ota gm={stage}
+X59g s3 p3 p3 opamp
+C126 p3 s4 470p
+RI4 p3 t4 68k
+RF4 p4 t4 68k
+RG4 t4 0 560
+X59d t4 s4 ota gm={stage}
+X59h s4 p4 p4 opamp
+C179 p4 f0 1u
+R360 f0 n1 10k
+R359 n1 f1 10k
+C178 f0 q1 0.01u
+R358 q1 0 10k
+X74b q1 n1 f1 opamp
+R355 f1 n2 10k
+R354 n2 f2 10k
+C175 f1 q2 0.01u
+R353 q2 0 10k
+X73b q2 n2 f2 opamp
+R340 f2 n3 10k
+R339 n3 f3 10k
+C170 f2 q3 0.01u
+R338 q3 0 5.6k
+X71b q3 n3 f3 opamp
+R334 f3 n4 10k
+R333 n4 f4 10k
+C166 f3 q4 0.01u
+R332 q4 0 5.6k
+X70b q4 n4 f4 opamp
+C121 f4 h1 10u
+R228 h1 h2 28.8k
+X58b h2 h amp gain={expand} most=140u
+X74a v25 h w3 opamp
+R356 h w3 100k
+C176 h h3 0.0022u
+R229 h3 w3 22k
+R227 h hv 100k
+R225 p15 hv 12k
+R230 hv 0 3.3k
+C174 w3 k1 1u
+R350 k1 k 47k
+R349 k out 47k
+C326 k out 10p
+C167 in k2 1u
+R351 k2 kp 100k
+R352 kp 0 4.7k
+X73a kp k out opamp
+C171 out l1 0.047u
+R341 l1 l 33k
+R345 p15 bias 120k
+R343 bias m15 100k
+R342 bias l 100k
+ROFF72 p15 l 1.875meg
+X72 l l2 amp gain={resonance} most=315u
+R221 l2 0 33k
+Q39 p15 l2 fb C2458
+R348 fb m15 10k

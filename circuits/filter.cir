@@ -1,0 +1,40 @@
+.param sweep=-0.3 q=0.2
+VP p15 0 15
+VM m15 0 -15
+C58 in a 1u
+R243 a s 4.7k
+C59 a s1 0.0015u
+R244 s1 s 22k
+R109 s F 22k
+X45b 0 s F opamp
+C60 F f1 10u
+R108 f1 t 10k
+R107 lp t 10k
+R105 q1 t 22k
+R104 t hp 10k
+X45a 0 t hp opamp
+R106 hp h1 10k
+X46a h1 h2 amp gain={sweep} most=1.15m
+C61 h2 bp 0.0047u
+X47a 0 h2 bp opamp
+R115 bp b1 10k
+X46b b1 b2 amp gain={sweep} most=1.15m
+C63 b2 lp 0.0047u
+X47b 0 b2 lp opamp
+R252 bp q1 82k
+R253 bp i2 33k
+R259 p15 bias 120k
+R255 bias m15 100k
+R254 bias i2 100k
+R258 bias 0 100k
+ROFF60a p15 i2 1.875meg
+X60a i2 q1 amp gain={q} most=315u
+C64 lp l1 1u
+R113 l1 y 47k
+C62 y y1 0.0047u
+R114 y1 0 10k
+R112 y 0 1meg
+RQ10 y w 60
+R123 w 0 1meg
+C65 w out 1u
+R121 out 0 470k

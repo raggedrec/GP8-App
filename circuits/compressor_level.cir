@@ -1,0 +1,28 @@
+.param attack=0.5 ceiling=5
+VP p15 0 15
+VM m15 0 -15
+C72 in d1 1u
+R133 d1 d2 100k
+X50a 0 d2 d3 opamp
+R132 d2 d3 100k
+R131 d3 d4 47k
+C71 d4 b13 0.01u
+D13 m15 b13 S133
+R136 b13 m15 1meg
+Q13 g b13 m15 C2458
+R138 in e4 47k
+C74 e4 b14 0.01u
+D14 m15 b14 S133
+R137 b14 m15 1meg
+Q14 g b14 m15 C2458
+R294 p15 i68 100k
+ROFF68 p15 i68 1.875meg
+X68 i68 g amp gain={attack} most=315u
+R130 p15 g 1meg
+C70 g m15 2.2u
+VCEILING v67 0 {ceiling}
+D31 g v67 S133
+J12 p15 g q K184
+R134 q m15 10k
+R129 q out 33k
+R126 out 0 1k

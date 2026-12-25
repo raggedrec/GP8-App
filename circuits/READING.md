@@ -17,6 +17,333 @@ pins, which are in `unit/Controls.cpp`. If you change one, change it there and i
 | Input amp | C37 | 10 pF | 12 | 10 pF | 10 pF |
 | Input amp | R49 | 22K | 12 | 22K | 22K |
 | Input amp | C34 | 1 µF | 12 | 1 µF | 1 µF |
+| Filter | C58 | 1 µF | 12 | 1 µF | 1 µF |
+| Filter | R243 | 4.7K | 12 | 4.7K | 4.7K |
+| Filter | C59 | 0.0015 µF | 12 | 0.0015 µF | 0.0015 µF |
+| Filter | R244 | 22K | 12 | 22K | 22K |
+| Filter | R109 | 22K | 12 | 22K | 22K |
+| Filter | C60 | 10 µF | 12 | 10 µF | 10 µF |
+| Filter | R108 | 10K | 12 | 10K | 10K |
+| Filter | R107 | 10K | 12 | 10K | 10K |
+| Filter | R105 | 22K | 12 | 22K | 22K |
+| Filter | R104 | 10K | 12 | 10K | 10K |
+| Filter | R106 | 10K | 12 | 10K | 10K |
+| Filter | C61 | 0.0047 µF | 12 | 0.0047 µF | 0.0047 µF |
+| Filter | R115 | 10K | 12 | 10K | 10K |
+| Filter | C63 | 0.0047 µF | 12 | 0.0047 µF | 0.0047 µF |
+| Filter | R252 | 82K | 12 | 82K | 82K |
+| Filter | R253 | 33K | 12 | 33K | 33K |
+| Filter | R259 | 120K | 12 | 120K | 120K |
+| Filter | R255 | 100K | 12 | 100K | 100K |
+| Filter | R254 | 100K | 12 | 100K | 100K |
+| Filter | R258 | 100K | 12 | 100K | 100K |
+| Filter | C64 | 1 µF | 12 | 1 µF | 1 µF |
+| Filter | R113 | 47K | 12 | 47K | 47K |
+| Filter | C62 | 0.0047 µF | 12 | 0.0047 µF | 0.0047 µF |
+| Filter | R114 | 10K | 12 | 10K | 10K |
+| Filter | R112 | 1M | 12 | 1M | 1M |
+| Filter | R123 | 1M | 12 | 1M | 1M |
+| Filter | C65 | 1 µF | 12 | 1 µF | 1 µF |
+| Filter | R121 | 470K | 12 | 470K | 470K |
+| Filter, Q and SENS | R251 | 82K | 12 | 82K | 82K |
+| Filter, Q and SENS | R246 | 1.5K | 12 | 1.5K | 1.5K |
+| Filter, Q and SENS | C129 | 10 µF | 12 | 10 µF | 10 µF |
+| Filter, Q and SENS | R256 | 1.5K | 12 | 1.5K | 1.5K |
+| Filter, Q and SENS | R267 | 47K | 12 | 47K | 47K |
+| Filter, Q and SENS | R247 | 4.7K | 12 | 4.7K | 4.7K |
+| Filter, Q and SENS | R266 | 47K | 12 | 47K | 47K |
+| Filter, Q and SENS | R248 | 4.7K | 12 | 4.7K | 4.7K |
+| Filter, level detector | C127 | 1 µF | 12 | 1 µF | 1 µF |
+| Filter, level detector | R250 | 47K | 12 | 47K | 47K |
+| Filter, level detector | C128 | 0.022 µF | 12 | 0.022 µF | 0.022 µF |
+| Filter, level detector | R249 | 10K | 12 | 10K | 10K |
+| Filter, level detector | R110 | 100K | 12 | 100K | 100K |
+| Filter, level detector | R245 | 1M | 12 | 1M | 1M |
+| Filter, level detector | C130 | 0.1 µF | 12 | 0.1 µF | 0.1 µF |
+| Filter, level detector | R257 | 150K | 12 | 150K | 150K |
+| Filter, level detector | R262 | 20K | 12 | 20K | 20K |
+| Filter, level detector | R263 | 10K | 12 | 10K | 10K |
+| Filter, level detector | R111 | 10K | 12 | 10K | 10K |
+| Filter, level detector | R260 | 10K | 12 | 10K | 10K |
+| Filter, level detector | R261 | 100K | 12 | 100K | 100K |
+| Filter, level detector | C132 | 10 pF | 12 | 10 pF | 10 pF |
+| Filter, smoothing | R265 | 10K | 12 | 10K | 10K |
+| Filter, smoothing | C131 | 2.2 µF | 12 | 2.2 µF | 2.2 µF |
+| Filter, smoothing | R264 | 10K | 12 | 10K | 10K |
+| Filter, smoothing | R273 | 10K | 12 | 10K | 10K |
+| Filter, smoothing | C133 | 0.22 µF | 12 | 0.22 µF | 0.22 µF |
+| Filter, smoothing | C135 | 10 µF | 12 | 10 µF | 10 µF |
+| Filter, sweep | R268 | 2.2K | 12 | 2.2K | 2.2K |
+| Filter, sweep | R270 | 100K | 12 | 100K | 100K |
+| Filter, sweep | R269 | 100K | 12 | 100K | 100K |
+| Filter, sweep | C134 | 0.1 µF | 12 | 0.1 µF | 0.1 µF |
+| Filter, sweep | R271 | 330K | 12 | 330K | 330K |
+| Filter, sweep | R275 | 2.2K | 12 | 2.2K | 2.2K |
+| Filter, sweep | R120 | 47K | 12 | 47K | 47K |
+| Filter, sweep | R119 | 33K | 12 | 33K | 33K |
+| Filter, sweep | R118 | 47K | 12 | 47K | 47K |
+| Filter, sweep | R124 | 120K | 12 | 120K | 120K |
+| Filter, sweep | R122 | 22K | 12 | 22K | 22K |
+| Filter, sweep | R117 | 47K | 12 | 47K | 47K |
+| Filter, sweep | R103 | 22K | 12 | 22K | 22K |
+| Compressor | C69 | 1 µF | 12 | 1 µF | 1 µF |
+| Compressor | R125 | 33K | 12 | 33K | 33K |
+| Compressor | R135 | 4.7K | 12 | 4.7K | 4.7K |
+| Compressor | C73 | 33 pF | 12 | 33 pF | 33 pF |
+| Compressor | R128 | 5.6K | 12 | 5.6K | 5.6K |
+| Compressor | C137 | 1 µF | 12 | 1 µF | 1 µF |
+| Compressor | R617 | 47K | 12 | 47K | 47K |
+| Compressor | R281 | 47K | 12 | 47K | 47K |
+| Compressor | C138 | 1 µF | 12 | 1 µF | 1 µF |
+| Compressor | R282 | 100K | 12 | 100K | 100K |
+| Compressor | R289 | 2.2K | 12 | 2.2K | 2.2K |
+| Compressor | C141 | 0.047 µF | 12 | 0.047 µF | 0.047 µF |
+| Compressor | R290 | 1M | 12 | 1M | 1M |
+| Compressor | R279 | 1M | 12 | 1M | 1M |
+| Compressor | C140 | 1 µF | 12 | 1 µF | 1 µF |
+| Compressor | R284 | 470K | 12 | 470K | 470K |
+| Compressor, level control | R129 | 33K | 12 | 33K | 33K |
+| Compressor, level control | R126 | 1K | 12 | 1K | 1K |
+| Compressor, level control | R134 | 10K | 12 | 10K | 10K |
+| Compressor, level control | R130 | 1M | 12 | 1M | 1M |
+| Compressor, level control | C70 | 2.2 µF | 12 | 2.2 µF | 2.2 µF |
+| Compressor, level control | C72 | 1 µF | 12 | 1 µF | 1 µF |
+| Compressor, level control | R133 | 100K | 12 | 100K | 100K |
+| Compressor, level control | R132 | 100K | 12 | 100K | 100K |
+| Compressor, level control | R131 | 47K | 12 | 47K | 47K |
+| Compressor, level control | C71 | 0.01 µF | 12 | 0.01 µF | 0.01 µF |
+| Compressor, level control | R136 | 1M | 12 | 1M | 1M |
+| Compressor, level control | R138 | 47K | 12 | 47K | 47K |
+| Compressor, level control | C74 | 0.01 µF | 12 | 0.01 µF | 0.01 µF |
+| Compressor, level control | R137 | 1M | 12 | 1M | 1M |
+| Compressor, ATTACK | R294 | 100K | 12 | 100K | 100K |
+| Compressor, ATTACK | R293 | 82K | 12 | 82K | 82K |
+| Compressor, ATTACK | R295 | 1.5K | 12 | 1.5K | 1.5K |
+| Compressor, ATTACK | C144 | 10 µF | 12 | 10 µF | 10 µF |
+| Compressor, ATTACK | R296 | 1.5K | 12 | 1.5K | 1.5K |
+| Compressor, ATTACK | R297 | 47K | 12 | 47K | 47K |
+| Compressor, ATTACK | R298 | 4.7K | 12 | 4.7K | 4.7K |
+| Compressor, SUSTAIN | R286 | 82K | 12 | 82K | 82K |
+| Compressor, SUSTAIN | R288 | 220K | 12 | 220K | 220K |
+| Compressor, SUSTAIN | R287 | 150K | 12 | 150K | 150K |
+| Distortion | C96 | 1 µF | 12 | 1 µF | 1 µF |
+| Distortion | R177 | 1M | 12 | 1M | 1M |
+| Distortion | R176 | 1M | 12 | 1M | 1M |
+| Distortion | C95 | 0.1 µF | 12 | 0.1 µF | 0.1 µF |
+| Distortion | R175 | 2.2K | 12 | 2.2K | 2.2K |
+| Distortion | R185 | 2.7K | 12 | 2.7K | 2.7K |
+| Distortion | R187 | 47K | 12 | 47K | 47K |
+| Distortion | C98 | 0.0022 µF | 12 | 0.0022 µF | 0.0022 µF |
+| Distortion | C99 | 1 µF | 12 | 1 µF | 1 µF |
+| Distortion | R192 | 10K | 12 | 10K | 10K |
+| Distortion | C101 | 0.012 µF | 12 | 0.012 µF | 0.012 µF |
+| Distortion | C100 | 0.022 µF | 12 | 0.022 µF | 0.022 µF |
+| Distortion | R191 | 1M | 12 | 1M | 1M |
+| Distortion, DIST | R188 | 47K | 12 | 47K | 47K |
+| Distortion, DIST | R189 | 180K | 12 | 180K | 180K |
+| Distortion, DIST | R190 | 100K | 12 | 100K | 100K |
+| Distortion, DIST | R183 | 33K | 12 | 33K | 33K |
+| Distortion, DIST | C97 | 0.01 µF | 12 | 0.01 µF | 0.01 µF |
+| Distortion, DIST | R182 | 1K | 12 | 1K | 1K |
+| Distortion, DIST | R184 | 47 | 12 | 47 | 47 |
+| Distortion, DIST | R178 | 100K | 12 | 100K | 100K |
+| Distortion, DIST | R180 | 47K | 12 | 47K | 47K |
+| Distortion, DIST | R179 | 47K | 12 | 47K | 47K |
+| Distortion, DIST | VR6 | 47K | 12 | 47K | 47K |
+| Distortion, tone | C103 | 0.0068 µF | 12 | 0.0068 µF | 0.0068 µF |
+| Distortion, tone | R196 | 10K | 12 | 10K | 10K |
+| Distortion, tone | R205 | 120K | 12 | 120K | 120K |
+| Distortion, tone | R204 | 100K | 12 | 100K | 100K |
+| Distortion, tone | R202 | 100K | 12 | 100K | 100K |
+| Distortion, tone | R203 | 100K | 12 | 100K | 100K |
+| Distortion, tone | C104 | 10 µF | 12 | 10 µF | 10 µF |
+| Distortion, tone | R198 | 6.8K | 12 | 6.8K | 6.8K |
+| Distortion, tone | C105 | 0.1 µF | 12 | 0.1 µF | 0.1 µF |
+| Distortion, tone | R199 | 6.8K | 12 | 6.8K | 6.8K |
+| Distortion, tone | R201 | 10K | 12 | 10K | 10K |
+| Distortion, tone | R327 | 10K | 12 | 10K | 10K |
+| Distortion, tone | C163 | 0.047 µF | 12 | 0.047 µF | 0.047 µF |
+| Distortion, tone | R193 | 1M | 12 | 1M | 1M |
+| Distortion, tone | R194 | 1M | 12 | 1M | 1M |
+| Distortion, tone | C102 | 1 µF | 12 | 1 µF | 1 µF |
+| Distortion, tone | R195 | 470K | 12 | 470K | 470K |
+| Distortion, TONE | R207 | 82K | 12 | 82K | 82K |
+| Distortion, TONE | R208 | 1.5K | 12 | 1.5K | 1.5K |
+| Distortion, TONE | C106 | 10 µF | 12 | 10 µF | 10 µF |
+| Distortion, TONE | R197 | 1.5K | 12 | 1.5K | 1.5K |
+| Distortion, TONE | R329 | 120K | 12 | 120K | 120K |
+| Distortion, TONE | R200 | 470K | 12 | 470K | 470K |
+| Distortion, TONE | R210 | 4.7K | 12 | 4.7K | 4.7K |
+| Distortion, TONE | R206 | 100K | 12 | 100K | 100K |
+| Distortion, TONE | R209 | 2.2K | 12 | 2.2K | 2.2K |
+| Phaser, input | C107 | 0.047 µF | 15 | 0.047 µF | 0.047 µF |
+| Phaser, input | R212 | 100K | 15 | 100K | 100K |
+| Phaser, input | R218 | 10K | 15 | 10K | 10K |
+| Phaser, input | C173 | 0.047 µF | 15 | 0.047 µF | 0.047 µF |
+| Phaser, input | R217 | 10K | 15 | 10K | 10K |
+| Phaser, input | C111 | 1 µF | 15 | 1 µF | 1 µF |
+| Phaser, input | R219 | 100K | 15 | 100K | 100K |
+| Phaser, input | C113 | 0.0022 µF | 15 | 0.0022 µF | 0.0022 µF |
+| Phaser, input | R220 | 22K | 15 | 22K | 22K |
+| Phaser, input | R213 | 47K | 15 | 47K | 47K |
+| Phaser, input | R214 | 47K | 15 | 47K | 47K |
+| Phaser, input | C109 | 47 µF | 15 | 47 µF | 47 µF |
+| Phaser, noise reduction | C112 | 2.2 µF | 15 | 2.2 µF | 2.2 µF |
+| Phaser, noise reduction | R223 | 1K | 15 | 1K | 1K |
+| Phaser, noise reduction | C116 | 10 µF | 15 | 10 µF | 10 µF |
+| Phaser, noise reduction | R222 | 22K | 15 | 22K | 22K |
+| Phaser, noise reduction | C117 | 10 µF | 15 | 10 µF | 10 µF |
+| Phaser, noise reduction | R224 | 22K | 15 | 22K | 22K |
+| Phaser, noise reduction | C114 | 10 µF | 15 | 10 µF | 10 µF |
+| Phaser, noise reduction | C115 | 1 µF | 15 | 1 µF | 1 µF |
+| Phaser, noise reduction | C118 | 10 µF | 15 | 10 µF | 10 µF |
+| Phaser, noise reduction | R226 | 22K | 15 | 22K | 22K |
+| Phaser, noise reduction | C119 | 10 µF | 15 | 10 µF | 10 µF |
+| Phaser, noise reduction | C120 | 1 µF | 15 | 1 µF | 1 µF |
+| Phaser, noise reduction | C121 | 10 µF | 15 | 10 µF | 10 µF |
+| Phaser, noise reduction | R228 | 22K | 15 | 22K | 22K |
+| Phaser, noise reduction | R357 | 1K | 15 | 1K | 1K |
+| Phaser, noise reduction | C177 | 2.2 µF | 15 | 2.2 µF | 2.2 µF |
+| Phaser, noise reduction | R356 | 100K | 15 | 100K | 100K |
+| Phaser, noise reduction | C176 | 0.0022 µF | 15 | 0.0022 µF | 0.0022 µF |
+| Phaser, noise reduction | R229 | 22K | 15 | 22K | 22K |
+| Phaser, noise reduction | R227 | 100K | 15 | 100K | 100K |
+| Phaser, noise reduction | R225 | 12K | 15 | 12K | 12K |
+| Phaser, noise reduction | R230 | 3.3K | 15 | 3.3K | 3.3K |
+| Phaser, moving stages | C122 | 1 µF | 15 | 1 µF | 1 µF |
+| Phaser, moving stages | C123 | 470 pF | 15 | 470 pF | 470 pF |
+| Phaser, moving stages | C124 | 470 pF | 15 | 470 pF | 470 pF |
+| Phaser, moving stages | C125 | 470 pF | 15 | 470 pF | 470 pF |
+| Phaser, moving stages | C126 | 470 pF | 15 | 470 pF | 470 pF |
+| Phaser, fixed stages | C179 | 1 µF | 15 | 1 µF | 1 µF |
+| Phaser, fixed stages | R360 | 10K | 15 | 10K | 10K |
+| Phaser, fixed stages | R359 | 10K | 15 | 10K | 10K |
+| Phaser, fixed stages | C178 | 0.01 µF | 15 | 0.01 µF | 0.01 µF |
+| Phaser, fixed stages | R358 | 10K | 15 | 10K | 10K |
+| Phaser, fixed stages | R355 | 10K | 15 | 10K | 10K |
+| Phaser, fixed stages | R354 | 10K | 15 | 10K | 10K |
+| Phaser, fixed stages | C175 | 0.01 µF | 15 | 0.01 µF | 0.01 µF |
+| Phaser, fixed stages | R353 | 10K | 15 | 10K | 10K |
+| Phaser, fixed stages | R340 | 10K | 15 | 10K | 10K |
+| Phaser, fixed stages | R339 | 10K | 15 | 10K | 10K |
+| Phaser, fixed stages | C170 | 0.01 µF | 15 | 0.01 µF | 0.01 µF |
+| Phaser, fixed stages | R338 | 5.6K | 15 | 5.6K | 5.6K |
+| Phaser, fixed stages | R334 | 10K | 15 | 10K | 10K |
+| Phaser, fixed stages | R333 | 10K | 15 | 10K | 10K |
+| Phaser, fixed stages | C166 | 0.01 µF | 15 | 0.01 µF | 0.01 µF |
+| Phaser, fixed stages | R332 | 5.6K | 15 | 5.6K | 5.6K |
+| Phaser, mix | C174 | 1 µF | 15 | 1 µF | 1 µF |
+| Phaser, mix | R350 | 47K | 15 | 47K | 47K |
+| Phaser, mix | R349 | 47K | 15 | 47K | 47K |
+| Phaser, mix | C326 | 10 pF | 15 | 10 pF | 10 pF |
+| Phaser, mix | C167 | 1 µF | 15 | 1 µF | 1 µF |
+| Phaser, mix | R351 | 100K | 15 | 100K | 100K |
+| Phaser, mix | R352 | 4.7K | 15 | 4.7K | 4.7K |
+| Phaser, mix | C169 | 10 µF | 15 | 10 µF | 10 µF |
+| Phaser, mix | R337 | 100K | 15 | 100K | 100K |
+| Phaser, mix | R335 | 39K | 15 | 39K | 39K |
+| Phaser, mix | C168 | 1 µF | 15 | 1 µF | 1 µF |
+| Phaser, mix | R336 | 100K | 15 | 100K | 100K |
+| Phaser, mix | C164 | 1 µF | 15 | 1 µF | 1 µF |
+| Phaser, mix | R328 | 1M | 15 | 1M | 1M |
+| Phaser, mix | R330 | 1M | 15 | 1M | 1M |
+| Phaser, mix | C165 | 1 µF | 15 | 1 µF | 1 µF |
+| Phaser, mix | R331 | 470K | 15 | 470K | 470K |
+| Phaser, RESONANCE | C171 | 0.047 µF | 15 | 0.047 µF | 0.047 µF |
+| Phaser, RESONANCE | R341 | 33K | 15 | 33K | 33K |
+| Phaser, RESONANCE | R345 | 120K | 15 | 120K | 120K |
+| Phaser, RESONANCE | R343 | 100K | 15 | 100K | 100K |
+| Phaser, RESONANCE | R342 | 100K | 15 | 100K | 100K |
+| Phaser, RESONANCE | R221 | 33K | 15 | 33K | 33K |
+| Phaser, RESONANCE | R348 | 10K | 15 | 10K | 10K |
+| Phaser, RESONANCE | R347 | 82K | 15 | 82K | 82K |
+| Phaser, RESONANCE | R346 | 1.5K | 15 | 1.5K | 1.5K |
+| Phaser, RESONANCE | C172 | 10 µF | 15 | 10 µF | 10 µF |
+| Phaser, RESONANCE | R344 | 1.5K | 15 | 1.5K | 1.5K |
+| Phaser, RESONANCE | R326 | 47K | 15 | 47K | 47K |
+| Phaser, RESONANCE | R325 | 4.7K | 15 | 4.7K | 4.7K |
+| Phaser, sweep | R366 | 47K | 15 | 47K | 47K |
+| Phaser, sweep | R365 | 39K | 15 | 39K | 39K |
+| Phaser, sweep | R363 | 4.7M | 15 | 4.7M | 4.7M |
+| Phaser, sweep | R364 | 47K | 15 | 47K | 47K |
+| Phaser, sweep | C180 | 1 µF | 15 | 1 µF | 1 µF |
+| Phaser, sweep | R369 | 47K | 15 | 47K | 47K |
+| Phaser, sweep | R377 | 47K | 15 | 47K | 47K |
+| Phaser, sweep | R378 | 270K | 15 | 270K | 270K |
+| Phaser, sweep | R372 | 2.2K | 15 | 2.2K | 2.2K |
+| Phaser, sweep | C182 | 10 µF | 15 | 10 µF | 10 µF |
+| Phaser, sweep | R376 | 47K | 15 | 47K | 47K |
+| Phaser, sweep | VR7 | 10K | 15 | 10K | 10K |
+| Phaser, sweep | R361 | 27K | 15 | 27K | 27K |
+| Phaser, sweep | R362 | 22K | 15 | 22K | 22K |
+| Phaser, sweep | R374 | 82K | 15 | 82K | 82K |
+| Phaser, sweep | R373 | 1.5K | 15 | 1.5K | 1.5K |
+| Phaser, sweep | C181 | 10 µF | 15 | 10 µF | 10 µF |
+| Phaser, sweep | R375 | 1.5K | 15 | 1.5K | 1.5K |
+| Phaser, sweep | R371 | 47K | 15 | 47K | 47K |
+| Phaser, sweep | R367 | 4.7K | 15 | 4.7K | 4.7K |
+| Phaser, sweep | R370 | 47K | 15 | 47K | 47K |
+| Phaser, sweep | R368 | 4.7K | 15 | 4.7K | 4.7K |
+| Phaser, moving stages | RI1 to RI4 | 68K | 15 | 68K | 68K |
+| Phaser, moving stages | RF1 to RF4 | 68K | 15 | 68K | 68K |
+| Phaser, moving stages | RG1 to RG4 | 560 | 15 | 560 | 560 |
+| Equalizer, bands | C218 | 10 µF | 15 | 10 µF | 10 µF |
+| Equalizer, bands | R474 | 10K | 15 | 10K | 10K |
+| Equalizer, bands | C327 | 0.022 µF | 15 | 0.022 µF | 0.022 µF |
+| Equalizer, bands | R624 | 2.2K | 15 | 2.2K | 2.2K |
+| Equalizer, bands | R478 | 10K | 15 | 10K | 10K |
+| Equalizer, bands | R473 | 10K | 15 | 10K | 10K |
+| Equalizer, bands | R475 | 10K | 15 | 10K | 10K |
+| Equalizer, bands | R479 | 150K | 15 | 150K | 150K |
+| Equalizer, bands | C221 | 0.001 µF | 15 | 0.001 µF | 0.001 µF |
+| Equalizer, bands | R476 | 150K | 15 | 150K | 150K |
+| Equalizer, bands | C220 | 0.001 µF | 15 | 0.001 µF | 0.001 µF |
+| Equalizer, bands | R471 | 8.2K | 15 | 8.2K | 8.2K |
+| Equalizer, bands | R470 | 10K | 15 | 10K | 10K |
+| Equalizer, levels | R493 | 150K | 15 | 150K | 150K |
+| Equalizer, levels | R491 | 100K | 15 | 100K | 100K |
+| Equalizer, levels | R488 | 100K | 15 | 100K | 100K |
+| Equalizer, levels | R492 | 100K | 15 | 100K | 100K |
+| Equalizer, levels | R496 | 100K | 15 | 100K | 100K |
+| Equalizer, levels | R499 | 100K | 15 | 100K | 100K |
+| Equalizer, levels | C222 | 10 µF | 15 | 10 µF | 10 µF |
+| Equalizer, levels | R481 | 22K | 15 | 22K | 22K |
+| Equalizer, levels | R480 | 3.3M | 15 | 3.3M | 3.3M |
+| Equalizer, levels | C224 | 10 µF | 15 | 10 µF | 10 µF |
+| Equalizer, levels | R484 | 22K | 15 | 22K | 22K |
+| Equalizer, levels | R485 | 3.3M | 15 | 3.3M | 3.3M |
+| Equalizer, levels | C225 | 10 µF | 15 | 10 µF | 10 µF |
+| Equalizer, levels | R487 | 22K | 15 | 22K | 22K |
+| Equalizer, levels | R486 | 3.3M | 15 | 3.3M | 3.3M |
+| Equalizer, levels | R495 | 100K | 15 | 100K | 100K |
+| Equalizer, levels | R625 | 22K | 15 | 22K | 22K |
+| Equalizer, levels | C328 | 0.0022 µF | 15 | 0.0022 µF | 0.0022 µF |
+| Equalizer, levels | C329 | 10 pF | 15 | 10 pF | 10 pF |
+| Equalizer, levels | C227 | 10 µF | 15 | 10 µF | 10 µF |
+| Equalizer, levels | R498 | 22K | 15 | 22K | 22K |
+| Equalizer, levels | R494 | 56K | 15 | 56K | 56K |
+| Equalizer, levels | C228 | 0.1 µF | 15 | 0.1 µF | 0.1 µF |
+| Equalizer, levels | R500 | 1M | 15 | 1M | 1M |
+| Equalizer, levels | R502 | 1M | 15 | 1M | 1M |
+| Equalizer, levels | C230 | 1 µF | 15 | 1 µF | 1 µF |
+| Equalizer, levels | R501 | 470K | 15 | 470K | 470K |
+| Equalizer, HI, MID, LO and OUT LEVEL | R477 | 47K | 15 | 47K | 47K |
+| Equalizer, HI, MID, LO and OUT LEVEL | R483 | 1K | 15 | 1K | 1K |
+| Equalizer, HI, MID, LO and OUT LEVEL | C223 | 10 µF | 15 | 10 µF | 10 µF |
+| Equalizer, HI, MID, LO and OUT LEVEL | C226 | 10 µF | 15 | 10 µF | 10 µF |
+| Equalizer, HI, MID, LO and OUT LEVEL | R482 | 1K | 15 | 1K | 1K |
+| Equalizer, HI, MID, LO and OUT LEVEL | R489 | 1K | 15 | 1K | 1K |
+| Equalizer, HI, MID, LO and OUT LEVEL | R451 | 150K | 15 | 150K | 150K |
+| Equalizer, HI, MID, LO and OUT LEVEL | R452 | 560K | 15 | 560K | 560K |
+| Equalizer, HI, MID, LO and OUT LEVEL | R453 | 4.7K | 15 | 4.7K | 4.7K |
+| Equalizer, HI, MID, LO and OUT LEVEL | R454 | 150K | 15 | 150K | 150K |
+| Equalizer, HI, MID, LO and OUT LEVEL | R455 | 560K | 15 | 560K | 560K |
+| Equalizer, HI, MID, LO and OUT LEVEL | R456 | 4.7K | 15 | 4.7K | 4.7K |
+| Equalizer, HI, MID, LO and OUT LEVEL | R448 | 150K | 15 | 150K | 150K |
+| Equalizer, HI, MID, LO and OUT LEVEL | R449 | 560K | 15 | 560K | 560K |
+| Equalizer, HI, MID, LO and OUT LEVEL | R450 | 4.7K | 15 | 4.7K | 4.7K |
+| Equalizer, HI, MID, LO and OUT LEVEL | R446 | 47K | 15 | 47K | 47K |
+| Equalizer, HI, MID, LO and OUT LEVEL | R447 | 4.7K | 15 | 4.7K | 4.7K |
 | Overdrive, Turbo ON | Supply | +5.6 V | 12 | +5.6 V | +5.6 V |
 | Overdrive, Turbo ON | Bias, set by VR1 | +2.6 V | 12 | +2.6 V | +2.6 V |
 | Overdrive, Turbo ON | C145 | 1 µF | 12 | 1 µF | 1 µF |
@@ -156,10 +483,50 @@ of the effect's own circuit.
 
 | Entry | What it stands for | Source |
 |---|---|---|
-| `RQ26`, `RQ19`, `RQ33`, `RQ34`, `RQ` in the bypass | JFET switches Q26, Q19, Q33 and Q34, and Q11, Q24, Q32, Q35, Q38 and Q61, while they are on, 60 ohm | Typical on-resistance of a 2SK184GR (1 / 15 mS). Not critical: each sits in series with at least 10K |
+| `RQ26`, `RQ19`, `RQ33`, `RQ34`, `RQ10`, `RQ25`, `RQ` in the bypass | JFET switches Q26, Q19, Q33, Q34, Q10 and Q25, and Q11, Q24, Q32, Q35, Q38 and Q61, while they are on, 60 ohm | Typical on-resistance of a 2SK184GR (1 / 15 mS). Not critical: each sits in series with at least 10K |
 | `RPC2`, `RPC3` | The light-controlled resistors in opto-isolators PC2 and PC3 (P1501) | Set by DRIVE. See `unit/UnitSettings.h` |
 | `CD36`, `CD37` | Capacitance of zeners D36 and D37, 150 pF | Estimate. NEC does not publish it |
 | `X4b` | Op-amp IC4b, µPC4570HA | Gain 100,000. Its output stops at 13.5 V either way: typical in NEC's data sheet, from ±15 V supplies. For ngspice also its 15 MHz and 7 V per microsecond |
+| `X45a` to `X62b` in the filter | Op-amps IC45, 47, 48, 61, 62 and 63, µPC4570HA | As `X4b` |
+| `X46a`, `X46b` | The two halves of IC46, M5207L, which open and close the filter. See `sweepGain` in `unit/Controls.cpp` | Mitsubishi datasheet |
+| `X60a`, `X60b` | The two halves of IC60, M5241L: Q and SENS | As `X1` and `X2` below |
+| `R64a`, `R64b` | IC64, a 4066 electronic switch that chooses UP or DOWN. 100 ohm while on | Typical. Not critical: in series with 2.2K and 47K |
+| `D9`, `D10`, `RD9` | A pair of RD2.0ESB2 zeners back to back. Current passes one backwards and the other forwards, so the pair is written as one diode each way that does both (`Z20PAIR`), with 300 ohm. The same curve as separate zeners from 0.1 µA up | NEC's curve for one: 0.55 V at 1 µA, 1.13 V at 100 µA, 1.62 V at 1 mA |
+| `X49` | IC49, µPC1252H2, the compressor's gain chip. See `logGain` in `unit/Controls.cpp` | NEC's data sheet |
+| `X50a`, `X50b`, `X65a` | Op-amps IC50 and IC65, µPC4570HA. IC67a is worked out in `compressorCeiling` | As `X4b` |
+| `X68` | One half of IC68, M5241L: ATTACK. The other half is not used | As `X1` below |
+| `VCEILING` | The output of op-amp 67a, set by SUSTAIN | |
+| `D30`, `D28`, `RD30` | A pair of MTZJ10B zeners back to back, written like `D9` and `D10`, with 10 ohm | A hard 10 V type |
+| `D13`, `D14`, `D31`, `S133` model | 1SS133 diodes | Typical for a small silicon diode |
+| `J12` | Q12, 2SK184GR, as `K184` | |
+| `Q13`, `Q14`, `C2458` model | 2SC2458GR | Middle of the GR gain grade |
+| `D24` with `RD24`, `D25` with `RD25` | 1SS188FM germanium diodes, with 20 ohm in series | Typical for the type |
+| `VCUTOFF`, `RCUTOFF` | CUTOFF's control voltage, and the 4.7K in its line | Service notes, page 10 |
+| `R258` in `filter.cir`, `R254` in `filter_envelope.cir` | The other half's resistor on the bias point that both share. It ends in a chip input, which sits at 0 V | |
+| `tools/filter_rectifier.cir` | IC61a and IC62a with D22 and D23 (1SS133). The app multiplies by 5 instead, and `make_reference.py --check` proves the two agree | |
+| `X53` | IC53, µPC1252H2, the distortion's gain chip. See `distortionChip` in `unit/Controls.cpp` | NEC's data sheet |
+| `X54b` | Op-amp IC54b, µPC4570HA. IC54a is worked out in `distortionChip` | As `X4b` |
+| `RVR6` | Trimmer VR6: 0.53 µA into op-amp 54b, set for -25 mV at its output | Service notes, page 9 |
+| `D19`, `D18`, `RD19` | A pair of RD2.4ESB2 zeners back to back, written like `D9` and `D10`, with 300 ohm | NEC's curve for one: 0.73 V at 1 µA, 1.47 V at 100 µA, 2.06 V at 1 mA |
+| `X56a`, `X56b` | The two halves of IC56, M5241L. See `distortionTone` in `unit/Controls.cpp` | As `X1` below |
+| `RQ21`, `RQ36`, `RQ37` | JFET switches Q21, Q36 and Q37 while they are on, 60 ohm | As `RQ26` above |
+| `X57a`, `X57b`, `X70b` to `X74b` | Op-amps IC57 and IC70 to IC74, µPC4570HA. IC75a and IC75b, which make the sweep, are worked out in `unit/PhaserSweep.cpp` | As `X4b` |
+| `X58a`, `X58b` | The gain cells of IC58, NE572. See `noiseCellGain` in `unit/Controls.cpp` and `NoiseLevel` in `unit/PhaserSweep.cpp` | Signetics' data sheet |
+| `R224`, `R228` | 22K each on the board, and 6.8K inside the chip | Signetics' data sheet |
+| `V25` | The 2.5 V that the NE572 makes at pin 6. C112 with R223, and C177 with R357, keep it still | Signetics' data sheet |
+| `D20`, `D21`, `RD20` | A pair of RD4.3JB2 zeners back to back, written like `D9` and `D10`, with 50 ohm | **Estimate**. NEC's curve for this type could not be had |
+| `RI1` to `RI4`, `RF1` to `RF4` | The 68K resistors from each moving stage's input and output to its control input. The drawing gives values, not names | |
+| `RG1` to `RG4` | The 560 ohm from there to ground | |
+| `X59a` to `X59d` | The four stages of IC59, IR3109. See `phaserStage` in `unit/Controls.cpp` | Measured figures for the AS3109, its copy: 250 Hz with 240 pF, twice as high for every 19 mV |
+| `X59e` to `X59h` | The followers inside IC59, as perfect ones | |
+| `X72` | One half of IC72, M5241L: RESONANCE | As `X1` below |
+| `Q39` | 2SC3378GR, as `C2458` | The same gain grade |
+| `tools/phaser_level.cir`, `tools/phaser_sweep.cir` | The NE572's rectifier, and IC75 with IC76. The app works these out in `unit/PhaserSweep.cpp`. `make_reference.py` uses these files to check it | |
+| `X86a` to `X90a` in the equalizer | Op-amps IC86, IC87 and IC90, µPC4570HA | As `X4b` |
+| `X88a`, `X88b`, `X89a`, `X89b` | MID, HI, LO and OUT LEVEL: the halves of IC88 and IC89, M5241L. See `equalizerGains` in `unit/Controls.cpp`. They overload at 380 µA, as pin 5 has 1K | As `X1` below |
+| `RQ62` | JFET switch Q62 while it is on, 60 ohm | As `RQ26` above |
+| `R499` in `equalizer.cir`; `R488`, `R492`, `R496` in `equalizer_level.cir` | The resistors of the other file's chips on the bias point that all four share. They end in a chip input, which sits at 0 V | |
+| `ROFF…`, one for each half of an M5241L | The small current that the chip adds to its own input: 8 µA with 1.5K at pin 5, 14.4 µA with 1K. Roland's resistors from ±15 V, such as R174, R164 and R166 in the overdrive, take most of it away | Mitsubishi datasheet, "output offset current vs. bias control resistance": 4.0 and 7.2 µA at half gain |
 | `X1`, `X2` | The two halves of IC52, M5241L. Their gains come from TONE and the resistors R165 to R173, see `unit/Controls.cpp` | Mitsubishi datasheet, which also shows the two 30K resistors inside the chip that stage 1 missed |
 | `VP`, `VM` | The +15 V and -15 V supplies | Service notes, pages 12 and 15 |
 | `K184` model | 2SK184GR | Middle of Toshiba's published range |

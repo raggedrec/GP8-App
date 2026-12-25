@@ -11,8 +11,10 @@ C91 in l1 10u
 R161 l1 l2 6.8k
 C90 l2 0 0.047u
 R160 l2 i2 6.8k
+ROFF1 p15 i1 1.875meg
 X1 i1 c1 amp gain={treble} most=315u
 R158 c1 i2 10k
+ROFF2 p15 i2 1.875meg
 X2 i2 c2 amp gain={sum} most=315u
 R163 c2 0 15k
 C93 c2 m1 0.047u

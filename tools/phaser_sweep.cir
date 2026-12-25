@@ -1,0 +1,18 @@
+.param rate=0.0001 depth=0.0001
+* A real one is set off by its own noise. Here 1 V at "in" does it.
+RKICK in s 1meg
+X75a s 0 square opamp
+R366 s square 47k
+R365 s triangle 39k
+R363 square v 4.7meg
+R364 square i1 47k
+X76a i1 v amp gain={rate} most=315u
+X75b 0 v triangle opamp
+C180 v triangle 1u
+R369 triangle i2 47k
+X76b i2 o amp gain={depth} most=315u
+R377 o 0 47k
+R378 o out 270k
+R372 out 0 2.2k
+C182 out 0 10u
+R376 out 0 53.5k

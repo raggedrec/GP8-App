@@ -32,7 +32,9 @@ public:
     void setParam(int index, double value) noexcept;
 
     double process(double inputVolts) noexcept;     // returns the voltage at "out"
-    double nodeVoltage(std::string_view name) const;  // as of the last sample
+    int node(std::string_view name) const { return net.node(name); }
+    double nodeVoltage(int node) const noexcept;  // as of the last sample
+    double nodeVoltage(std::string_view name) const { return nodeVoltage(node(name)); }
 
     struct Stats {
         std::uint64_t samples = 0, passes = 0, unsolved = 0;

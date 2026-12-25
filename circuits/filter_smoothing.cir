@@ -1,0 +1,7 @@
+R265 in e1 10k
+C131 e1 0 2.2u
+R264 e1 s 10k
+R273 s e2 10k
+C133 e2 0 0.22u
+C135 s out 10u
+X62b e2 out out opamp

@@ -3,6 +3,13 @@
 .model C2458 NPN(IS=1e-14 BF=300 BR=1)
 .model RD47F D(IS=1e-14 N=1)
 .model RD47R D(IS=9.15n N=14.3)
+.model S133 D(IS=4n N=1.9)
+.model GE188 D(IS=1u N=1.3)
+* Two zeners back to back: one breaks down while the other conducts forwards. Each of these diodes is both in one.
+.model Z20PAIR D(IS=1.402n N=6.0)
+.model Z24PAIR D(IS=0.4268n N=6.0)
+.model Z43PAIR D(IS=1.556e-14 N=6.0)
+.model Z10PAIR D(IS=2.656e-28 N=6.6)
 * uPC4570: gain 1e5, 15 MHz, 7 V per microsecond, and an output that stops at 13.5 V. The app's own solver treats it as
 * infinitely fast, which makes no difference below 20 kHz, but ngspice cannot find an answer without the speed limits.
 .subckt opamp p n out

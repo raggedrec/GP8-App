@@ -160,6 +160,10 @@ pin 3. Stage 1 missed two things that its datasheet does give:
 - The control pins and pin 3 **draw current**: 2I/β, with β = 100 (**estimate**) and 2I = 340 µA × (1.8K + 1.527K) /
   (Rc + 1.527K), Rc being the resistor at pin 5. A control pin takes its share × gain, pin 3 takes its share × (1 − gain).
 - It overloads at 315 µA with Rc 1.5K and at 380 µA with Rc 1K.
+- It **adds a small current to its own input**: 8 µA with Rc 1.5K, 14.4 µA with Rc 1K (the datasheet's chart shows 4.0 and
+  7.2 µA at the output, at half gain). That is what the resistors from ±15 V are for: they take away 6.5 µA (two halves on
+  one bias point), 8.8 µA (RESONANCE, and the equalizer). What is left makes a knob or switch thump a little. Found while
+  building the equalizer. Without it, the model thumped more than the rack.
 
 **M5207L**, the "1 V" type (inverts). Output current = −0.5 × max(0, (Vc − 0.04) / 0.96) × input current. Overloads at
 about ±1.15 mA.
@@ -189,19 +193,21 @@ tanh(V / 51.7 mV). Buffers reach ±10 V.
 
 ## What ngspice said
 
+Run `python3 tools/make_reference.py --check` to see all of these again.
+
 | Effect | Result | Against |
 |---|---|---|
-| Equalizer | +16.4 / −16.0 dB at ±50. Flat within 0.4 dB, 20 Hz to 20 kHz, with the bands at 0 | Roland: ±15 dB |
+| Equalizer | HI +16.2 / −14.1 dB, MID +16.2 / −14.7, LO +16.2 / −15.5 at ±50. Flat within 0.2 dB, 20 Hz to 20 kHz, with the bands at 0 | Roland: ±15 dB |
 | Compressor | At SUSTAIN 100 the output stays at +3.2 to +3.4 dBm for −40 to 0 dBm in | Roland: 35 dB of compression |
 | Compressor, ATTACK | Gain comes back in 163, 33 and 7 ms at ATTACK 0, 50 and 100. It comes down in 3 to 6 ms at any setting | |
-| Distortion | 20, 44 and 68 dB of gain at DIST 0, 50 and 100 | |
-| Dynamic Filter | Sweeps 210 Hz to 2.2 kHz. Peak +9.5, +14.7, +16.6 dB at Q 0, 50, 100. Opens in 40 ms | |
-| Phaser | Peaks (ms, mV) .063 +39, .14 −10, .235 +21, .385 −20, .578 +16, .862 −26 | Roland's drawing: .068 +38, .148 −8, .246 +22, .394 −26, .583 +20, .856 −34 |
+| Distortion | 16, 40 and 64 dB of gain near 1 kHz at DIST 0, 50 and 100 | |
+| Dynamic Filter | Sweeps 210 Hz to 2.2 kHz over all settings, and 268 Hz to 1.67 kHz with CUTOFF alone and UP. Peak +9.6, +16.5, +20.3 dB at Q 0, 50, 100. Opens in 40 ms | |
+| Phaser | Peaks (ms, mV) .061 +36, .138 −13, .233 +19, .378 −21, .573 +16, .851 −24 | Roland's drawing: .068 +38, .148 −8, .246 +22, .394 −26, .583 +20, .856 −34 |
 
 Roland's "equal heights" test for the phaser fixes trimmer VR7: pin 9 of IC59 rests at −73 mV. The triangle runs ±11.2 V,
 from 0.064 Hz at RATE 0 to 6.4 Hz at RATE 100, and moves pin 9 by ±73 mV at DEPTH 100.
 
-With the bands flat, the equalizer is quieter than the bypass: −4.5 dB at OUT LEVEL 100, −7.9 dB at 70. That is the
+With the bands flat, the equalizer is quieter than the bypass: −4.7 dB at OUT LEVEL 100, −8.1 dB at 70. That is the
 rack's own design.
 
 ## Traps already hit in ngspice

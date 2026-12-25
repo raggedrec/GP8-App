@@ -5,7 +5,12 @@
 // the gentler ones at twice.
 #pragma once
 
+#include "unit/Compressor.h"
+#include "unit/Distortion.h"
+#include "unit/Equalizer.h"
+#include "unit/Filter.h"
 #include "unit/Overdrive.h"
+#include "unit/Phaser.h"
 
 #include <juce_dsp/juce_dsp.h>
 
@@ -15,7 +20,12 @@
 namespace unit {
 
 struct Knobs {
+    FilterKnobs filter;
+    CompressorKnobs compressor;
     OverdriveKnobs overdrive;
+    DistortionKnobs distortion;
+    PhaserKnobs phaser;
+    EqualizerKnobs equalizer;
 };
 
 class Rack {
@@ -44,7 +54,12 @@ private:
     void each(juce::dsp::AudioBlock<double> block, int perHostSample, Update&& update, Each&& each) noexcept;
 
     Circuit inputAmp, send;
+    Filter filter;
+    Compressor compressor;
     Overdrive overdrive;
+    Distortion distortion;
+    Phaser phaser;
+    Equalizer equalizer;
     Switched filterSwitch, compressorSwitch, overdriveSwitch{circuits::kBypassOverdrive}, distortionSwitch, phaserSwitch, equalizerSwitch;
 
     Doubler toHalf, toFull;

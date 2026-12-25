@@ -10,25 +10,6 @@ using Catch::Approx;
 using unit::Knobs;
 using unit::OverdriveKnobs;
 
-namespace {
-void checkNoClick(const Knobs& from, const Knobs& to) {
-    const auto note = sine(200, 0.1);
-    Rig rig(from);
-    rig.play(0.5, note);
-    auto before = rig.play(0.1, note);
-    rig.rack.setKnobs(to);
-    auto during = rig.play(0.1, note);
-    during.insert(during.begin(), before.back());
-    rig.play(0.5, note);
-    const auto after = rig.play(0.1, note);
-    CHECK(largestStep(during) <= 1.5 * std::max(largestStep(before), largestStep(after)));
-}
-
-bool allFinite(const std::vector<double>& x) {
-    return std::all_of(x.begin(), x.end(), [](double v) { return std::isfinite(v); });
-}
-}  // namespace
-
 TEST_CASE("no click: TURBO") {
     checkNoClick(only(OverdriveKnobs{true, 50, 50, false}), only(OverdriveKnobs{true, 50, 50, true}));
     checkNoClick(only(OverdriveKnobs{true, 50, 50, true}), only(OverdriveKnobs{true, 50, 50, false}));
@@ -140,28 +121,8 @@ TEST_CASE("recovers from bad input") {
 }
 
 TEST_CASE("false tones stay 40 dB down") {
-    Rig rig(only(OverdriveKnobs{true, 50, 100, true}));
-    const auto note = sine(3517, 0.15);
-    rig.play(0.5, note);
-    constexpr int order = 16, size = 1 << order;
-    const auto wave = rig.play(size / rig.rate + 0.001, note);
-
-    std::vector<float> data(2 * size, 0.0f);
-    for (int i = 0; i < size; ++i)
-        data[static_cast<size_t>(i)] = static_cast<float>(
-            wave[static_cast<size_t>(i)] * (0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * i / size)));
-    juce::dsp::FFT(order).performFrequencyOnlyForwardTransform(data.data());
-
-    double note1 = 0.0, others = 0.0;
-    for (int i = 0; i < size / 2; ++i) {
-        const double hz = i * rig.rate / size, energy = std::pow(data[static_cast<size_t>(i)], 2.0);
-        const double fromHarmonic = std::abs(hz - 3517.0 * std::round(hz / 3517.0));
-        if (std::abs(hz - 3517.0) < 6.0)
-            note1 += energy;
-        else if (fromHarmonic >= 6.0 && hz >= 30.0 && hz <= 20000.0)
-            others += energy;
-    }
-    CHECK(10.0 * std::log10(others / note1) < -40.0);
+    CHECK(falseTonesDb(only(OverdriveKnobs{true, 50, 100, true})) < -40.0);
+    CHECK(falseTonesDb(only(unit::DistortionKnobs{true, 50, 100})) < -40.0);
 }
 
 TEST_CASE("a chord at any INPUT LEVEL is solved from start to end") {
@@ -245,5 +206,49 @@ TEST_CASE("switching in the middle of a note leaves no slow drift") {
             top = std::max(top, std::abs(v));
         }
         CHECK(std::abs(mean) / top < 0.01);
+    }
+}
+
+// The compressor comes first, so the distortion always gets the same level and makes the same overtones. The other way
+// round, the overtones would follow the guitar.
+TEST_CASE("effects are heard in the rack's order") {
+    const auto third = [](bool compressed, double peak) {  // the third overtone against the note, in dB
+        auto knobs = only(unit::DistortionKnobs{true, 50, 0});
+        knobs.compressor = {compressed, 50, 100};
+        Rig rig(knobs);
+        rig.play(1.0, sine(400, peak));
+        const auto found = harmonicsDb(rig.play(0.1, sine(400, peak)), rig.rate, 400);
+        return found[2] - found[0];
+    };
+    CHECK(std::abs(third(true, 0.03) - third(true, 0.003)) < 1.0);
+    CHECK(third(false, 0.03) - third(false, 0.003) > 10.0);
+}
+
+TEST_CASE("everything on, played hard, is solved from start to end") {
+    const auto chord = strummedChord(1.0, 48000.0);
+    const auto playing = [&](double t) { return 4.0 * chord[static_cast<size_t>(std::lround(t * 48000.0)) % chord.size()]; };
+    for (unsigned seed = 1; seed <= 20; ++seed) {
+        INFO("seed " << seed);
+        std::minstd_rand random(seed);
+        const auto anywhere = [&random] { return static_cast<double>(random() % 101); };
+        const auto on = [&random] { return random() % 8 != 0; };
+        const auto either = [&random] { return random() % 2 == 0; };
+        const auto band = [&anywhere] { return anywhere() - 50.0; };
+        const auto somewhere = [&] {
+            Knobs k;
+            k.filter = {on(), anywhere(), anywhere(), anywhere(), either()};
+            k.compressor = {on(), anywhere(), anywhere()};
+            k.overdrive = {on(), anywhere(), anywhere(), either()};
+            k.distortion = {on(), anywhere(), anywhere()};
+            k.phaser = {on(), anywhere(), anywhere(), anywhere()};
+            k.equalizer = {on(), band(), band(), band(), anywhere()};
+            return k;
+        };
+        Rig rig(somewhere());
+        for (int i = 0; i < 50; ++i) {
+            REQUIRE(allFinite(rig.play(0.02, playing)));
+            REQUIRE(rig.rack.unsolvedSamples() == 0);
+            rig.rack.setKnobs(somewhere());
+        }
     }
 }

@@ -17,7 +17,7 @@ constexpr int kSettlePasses = 100;  // the first steps have a long way to go
 
 constexpr double kLastStep = 3e-4;     // volts. Each pass squares the error, so what is left is a few microvolts
 constexpr double kTrueVolts = 1e-4;    // how far from its actual voltage a part may be worked out on the last pass
-constexpr int kMostPasses = 12;       // before a sample is split into smaller steps. Most need two or three
+constexpr int kMostPasses = 25;       // before a sample is split into smaller steps. Most need one to three
 constexpr int kMostSteps = 60;
 constexpr double kSmallestStep = 1e-4;  // of a sample
 
@@ -879,9 +879,11 @@ double Solver::process(double inputVolts) noexcept {
     return out;
 }
 
-double Solver::nodeVoltage(std::string_view name) const {
+double Solver::nodeVoltage(int node) const noexcept {
+    if (const int i = keptIndex[static_cast<size_t>(node)]; i >= 0)
+        return state[static_cast<size_t>(i)];
     const size_t k = kept.size(), caps = capacitors.size(), columns = stateColumns();
-    const double* row = &nodeRows[static_cast<size_t>(net.node(name)) * columns];
+    const double* row = &nodeRows[static_cast<size_t>(node) * columns];
     double sum = 0.0;
     for (size_t i = 0; i < columns; ++i)
         sum += row[i] * (i >= k && i < k + caps ? lastMemory[i - k] : state[i]);

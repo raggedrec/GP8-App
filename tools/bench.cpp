@@ -68,11 +68,25 @@ Load measure(const unit::Knobs& knobs, const std::vector<float>& lead, const std
     return load;
 }
 
-unit::Knobs overdrive(const unit::OverdriveKnobs& knobs) {
+// One effect with these knobs, and the others off.
+template <typename Effect>
+unit::Knobs only(Effect unit::Knobs::* effect, const Effect& knobs) {
     unit::Knobs k;
-    k.overdrive = knobs;
+    k.overdrive.on = false;
+    k.*effect = knobs;
     return k;
 }
+unit::Knobs overdrive(const unit::OverdriveKnobs& knobs) { return only(&unit::Knobs::overdrive, knobs); }
+
+unit::Knobs everything(bool turbo) {
+    return {{true, 50, 50, 50, true}, {true, 50, 100}, {true, 50, 100, turbo}, {true, 50, 100}, {true, 50, 100, 100},
+            {true, 50, 50, 50, 70}};
+}
+
+// Three of the rack's own sounds, from the charts in its owner's manual, without their delay and chorus.
+const unit::Knobs kCountryPickin{{}, {true, 0, 13}, {false}, {}, {}, {true, 20, 4, -13, 100}},
+    kLeadGuitar2{{}, {true, 87, 36}, {true, 53, 61, true}, {}, {}, {true, 21, 13, 20, 60}},
+    kPassingPhase{{}, {true, 100, 27}, {false}, {}, {true, 38, 52, 64}, {true, 20, 20, -4, 68}};
 
 }  // namespace
 
@@ -97,11 +111,23 @@ int main(int argc, char** argv) {
         {"Turbo OFF, loud 3 kHz (extreme)", overdrive({true, 50, 100, false}), high},
         {"Turbo ON, silence after playing", overdrive({true, 50, 100, true}), silence},
         {"Turbo OFF, silence after playing", overdrive({true, 50, 100, false}), silence},
+        {"DYNAMIC FILTER alone", only(&unit::Knobs::filter, {true, 50, 50, 50, true}), strum},
+        {"COMPRESSOR alone", only(&unit::Knobs::compressor, {true, 50, 100}), strum},
+        {"DISTORTION alone", only(&unit::Knobs::distortion, {true, 50, 100}), strum},
+        {"PHASER alone", only(&unit::Knobs::phaser, {true, 50, 100, 100}), strum},
+        {"EQUALIZER alone", only(&unit::Knobs::equalizer, {true, 50, 50, 50, 70}), strum},
+        {"A-2-2 Country Pickin (clean)", kCountryPickin, strum},
+        {"A-1-5 Lead Guitar 2 (lead)", kLeadGuitar2, strum},
+        {"A-1-4 Passing Phase (phased)", kPassingPhase, strum},
+        {"All six on, Turbo ON", everything(true), strum},
+        {"All six on, Turbo OFF", everything(false), strum},
+        {"All six on, INPUT LEVEL +24", everything(false), flatOut},
+        {"All six on, silence after playing", everything(false), silence},
         {"Every effect off", overdrive({false, 50, 100, true}), strum},
     };
-    double strumming = 0.0;
+    double strumming = 0.0;  // the dearest row above this one that is played
     bool good = true;
-    std::puts("Percent of one core                      average   worst block");
+    std::puts("Percent of one core, hard strumming      average   worst block");
     for (const auto& c : cases) {
         if (std::strstr(c.name, wanted) == nullptr)
             continue;

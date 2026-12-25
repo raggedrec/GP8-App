@@ -9,12 +9,6 @@ namespace {
 constexpr int kKnobInterval = 16;         // samples between knob updates
 constexpr float kMostInputVolts = 10.0f;  // far beyond any guitar
 
-// Stands in for the effects that are not built yet.
-struct NotBuilt {
-    void reset() noexcept {}
-    double next(double volts) noexcept { return volts; }
-} notBuilt;
-
 }  // namespace
 
 Rack::Rack() : inputAmp(circuits::kInputAmp), send(circuits::kSend) {}
@@ -39,7 +33,12 @@ void Rack::prepare(double sampleRate, int maxBlock) {
     const double knobUpdates = sampleRate / kKnobInterval;
     inputAmp.prepare(sampleRate);
     send.prepare(sampleRate);
+    filter.prepare(half, knobUpdates);
+    compressor.prepare(half, knobUpdates);
     overdrive.prepare(full, knobUpdates);
+    distortion.prepare(full, knobUpdates);
+    phaser.prepare(full, knobUpdates);
+    equalizer.prepare(half, knobUpdates);
     for (auto* s : {&filterSwitch, &compressorSwitch, &equalizerSwitch})
         s->prepare(half);
     for (auto* s : {&overdriveSwitch, &distortionSwitch, &phaserSwitch})
@@ -50,7 +49,13 @@ void Rack::prepare(double sampleRate, int maxBlock) {
 void Rack::reset() noexcept {
     inputAmp.sleep();
     send.sleep();
+    filter.reset();
+    compressor.reset();
     overdrive.reset();
+    distortion.reset();
+    phaser.reset();
+    phaser.restartSweep();
+    equalizer.reset();
     for (auto* s : {&filterSwitch, &compressorSwitch, &overdriveSwitch, &distortionSwitch, &phaserSwitch, &equalizerSwitch})
         s->reset();
     for (auto* doubler : {&toHalf, &toFull})
@@ -64,13 +69,25 @@ void Rack::reset() noexcept {
 
 void Rack::setKnobs(const Knobs& knobs) noexcept {
     wanted = knobs;
+    filterSwitch.setOn(knobs.filter.on, jump);
+    filter.setKnobs(knobs.filter, jump);
+    compressorSwitch.setOn(knobs.compressor.on, jump);
+    compressor.setKnobs(knobs.compressor, jump);
     overdriveSwitch.setOn(knobs.overdrive.on, jump);
     overdrive.setKnobs(knobs.overdrive, jump);
+    distortionSwitch.setOn(knobs.distortion.on, jump);
+    distortion.setKnobs(knobs.distortion, jump);
+    phaserSwitch.setOn(knobs.phaser.on, jump);
+    phaser.setKnobs(knobs.phaser, jump);
+    equalizerSwitch.setOn(knobs.equalizer.on, jump);
+    equalizer.setKnobs(knobs.equalizer, jump);
     jump = false;
 }
 
 std::uint64_t Rack::unsolvedSamples() const noexcept {
-    std::uint64_t total = inputAmp.unsolved() + send.unsolved() + overdrive.unsolved();
+    std::uint64_t total = inputAmp.unsolved() + send.unsolved() + filter.unsolved() +
+                          compressor.unsolved() + overdrive.unsolved() + distortion.unsolved() + phaser.unsolved() +
+                          equalizer.unsolved();
     for (const auto* s : {&filterSwitch, &compressorSwitch, &overdriveSwitch, &distortionSwitch, &phaserSwitch, &equalizerSwitch})
         total += s->unsolved();
     return total;
@@ -107,20 +124,29 @@ void Rack::processChunk(float* volts, int count) noexcept {
 
     auto block = juce::dsp::AudioBlock<double>(buffer).getSubBlock(0, static_cast<size_t>(count));
     auto half = toHalf.up(block);
-    each(half, toHalf.factor, [] {}, [this](double v) {
-        v = filterSwitch.next(v, notBuilt);
-        return compressorSwitch.next(v, notBuilt);
+    const auto moveFirstKnobs = [this] {
+        filter.updateKnobs();
+        compressor.updateKnobs();
+    };
+    each(half, toHalf.factor, moveFirstKnobs, [this](double v) {
+        return compressorSwitch.next(filterSwitch.next(v, filter), compressor);
     });
 
     auto full = toFull.up(half);
-    each(full, toHalf.factor * toFull.factor, [this] { overdrive.updateKnobs(); }, [this](double v) {
+    const auto moveMiddleKnobs = [this] {
+        overdrive.updateKnobs();
+        distortion.updateKnobs();
+        phaser.updateKnobs();
+    };
+    each(full, toHalf.factor * toFull.factor, moveMiddleKnobs, [this](double v) {
         v = overdriveSwitch.next(v, overdrive);
-        v = distortionSwitch.next(v, notBuilt);
-        return phaserSwitch.next(v, notBuilt);
+        v = distortionSwitch.next(v, distortion);
+        return phaserSwitch.next(v, phaser);
     });
     toFull.down(half);
 
-    each(half, toHalf.factor, [] {}, [this](double v) { return equalizerSwitch.next(v, notBuilt); });
+    each(half, toHalf.factor, [this] { equalizer.updateKnobs(); },
+         [this](double v) { return equalizerSwitch.next(v, equalizer); });
     toHalf.down(block);
 
     // The next chunk carries on counting where this one stopped.

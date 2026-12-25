@@ -27,6 +27,7 @@ public:
         position = target > position ? std::min(target, position + step) : std::max(target, position - step);
     }
     double weight() const noexcept { return position * position * (3.0 - 2.0 * position); }
+    bool settled() const noexcept { return position == target; }
     bool atZero() const noexcept { return position <= 0.0 && target <= 0.0; }
     bool atOne() const noexcept { return position >= 1.0 && target >= 1.0; }
 
@@ -41,10 +42,11 @@ public:
 
     void prepare(double rate) { solver.prepare(rate); }
     int param(std::string_view name) const { return solver.param(name); }
+    int node(std::string_view name) const { return solver.node(name); }
     void set(int param, double value) noexcept { solver.setParam(param, value); }
     void sleep() noexcept { awake = false; }
     double next(double volts) noexcept;
-    double nodeVoltage(std::string_view name) const { return solver.nodeVoltage(name); }
+    double nodeVoltage(int node) const noexcept { return solver.nodeVoltage(node); }  // as of the last sample
     std::uint64_t unsolved() const noexcept { return solver.stats().unsolved; }
 
 private:

@@ -43,7 +43,8 @@ target_link_libraries(engine PRIVATE rack_warnings)
 set_target_properties(engine PROPERTIES POSITION_INDEPENDENT_CODE ON)  # it goes inside the plugin
 
 # JUCE's modules have to be compiled into each program that uses them, so "unit" is a list of sources, not a library.
-set(UNIT_SOURCES unit/Controls.cpp unit/Effect.cpp unit/Overdrive.cpp unit/Rack.cpp unit/ToneChip.cpp)
+set(UNIT_SOURCES unit/Compressor.cpp unit/Controls.cpp unit/Distortion.cpp unit/Effect.cpp
+    unit/Equalizer.cpp unit/Filter.cpp unit/Overdrive.cpp unit/Phaser.cpp unit/PhaserSweep.cpp unit/Rack.cpp unit/ToneChip.cpp)
 list(TRANSFORM UNIT_SOURCES PREPEND ${CMAKE_SOURCE_DIR}/)
 get_target_property(OUR_WARNINGS rack_warnings INTERFACE_COMPILE_OPTIONS)
 set_source_files_properties(${UNIT_SOURCES} PROPERTIES COMPILE_OPTIONS "${OUR_WARNINGS}")
@@ -63,7 +64,8 @@ if(BUILD_TESTING)
     include(Catch)
     catch_discover_tests(engine_tests)
 
-    set(UNIT_TESTS tests/ControlsTests.cpp tests/RolandTests.cpp tests/ReferenceTests.cpp tests/PlayingTests.cpp)
+    set(UNIT_TESTS tests/ControlsTests.cpp tests/EffectTests.cpp tests/PlayingTests.cpp tests/ReferenceTests.cpp
+        tests/RolandTests.cpp)
     set_source_files_properties(${UNIT_TESTS} PROPERTIES COMPILE_OPTIONS "${OUR_WARNINGS}")
     add_executable(unit_tests ${UNIT_TESTS})
     target_link_libraries(unit_tests PRIVATE unit_program Catch2::Catch2WithMain)
