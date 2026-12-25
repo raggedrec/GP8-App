@@ -1,0 +1,8 @@
+* Inside the NE572: how it hears the level. "out" / 10K is the current that sets its gain.
+C116 in r 10u
+R222 r 0 22.27k
+B1 0 average I=abs(V(r))/22.27k+0.1u
+R1 average 0 10k
+C115 average 0 1u
+B2 0 out I=V(average,out)*(V(average,out)>0 ? 0.1 : 1e-4)
+C114 out 0 10u

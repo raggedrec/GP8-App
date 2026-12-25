@@ -1,0 +1,25 @@
+.param treble=0.25 sum=0.946
+VP p15 0 15
+VM m15 0 -15
+C103 in h1 0.0068u
+R196 h1 i1 10k
+R205 p15 bias 120k
+R204 bias m15 100k
+R202 bias i1 100k
+R203 bias x 100k
+C104 in l1 10u
+R198 l1 l2 6.8k
+C105 l2 0 0.1u
+R199 l2 x 6.8k
+ROFF56a p15 i1 1.875meg
+X56a i1 c1 amp gain={treble} most=315u
+R201 c1 x 10k
+ROFF56b p15 x 1.875meg
+X56b x c2 amp gain={sum} most=315u
+R327 c2 0 10k
+C163 c2 m1 0.047u
+R193 m1 0 1meg
+RQ36 m1 m2 60
+R194 m2 0 1meg
+C102 m2 out 1u
+R195 out 0 470k

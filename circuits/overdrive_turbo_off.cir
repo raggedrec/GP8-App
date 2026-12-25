@@ -1,4 +1,4 @@
-.param drive_ohms=1265k zener_farads=150p
+.param drive_ohms=499k zener_farads=150p
 VP p15 0 15
 VM m15 0 -15
 C145 in q1 1u

@@ -1,0 +1,12 @@
+C169 in o1 10u
+R337 o1 0 100k
+X71a o1 o2 w5 opamp
+R336 o2 w5 100k
+R335 o2 o3 39k
+C168 o3 0 1u
+C164 w5 y 1u
+R328 y 0 1meg
+RQ37 y z 60
+R330 z 0 1meg
+C165 z out 1u
+R331 out 0 470k

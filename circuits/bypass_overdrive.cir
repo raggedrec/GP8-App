@@ -1,0 +1,6 @@
+C1 in a 1u
+R1 a 0 1meg
+RQ a b 60
+R2 b 0 1meg
+C2 b out 1u
+R3 out 0 1meg

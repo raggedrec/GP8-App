@@ -1,0 +1,46 @@
+.param hi=0.0603 mid=0.0603 lo=0.0603
+VP p15 0 15
+VM m15 0 -15
+C218 in a 10u
+R474 a s 10k
+C327 a s1 0.022u
+R624 s1 s 2.2k
+R478 lp s 10k
+R473 ba s 10k
+R475 s hp 10k
+X86b 0 s hp opamp
+R479 hp n1 150k
+C221 n1 bp 0.001u
+X87b 0 n1 bp opamp
+R476 bp n2 150k
+C220 n2 lp 0.001u
+X87a 0 n2 lp opamp
+R471 bp n3 8.2k
+R470 n3 ba 10k
+X86a 0 n3 ba opamp
+R493 p15 bias 150k
+R491 bias m15 100k
+R488 bias i1 100k
+R492 bias i2 100k
+R496 bias i3 100k
+R499 bias 0 100k
+C222 ba c1 10u
+R481 c1 i1 22k
+R480 ba sum 3.3meg
+ROFF88a p15 i1 1.042meg
+X88a i1 sum amp gain={mid} most=380u
+C224 hp c2 10u
+R484 c2 i2 22k
+R485 hp sum 3.3meg
+ROFF88b p15 i2 1.042meg
+X88b i2 sum amp gain={hi} most=380u
+C225 lp c3 10u
+R487 c3 i3 22k
+R486 lp sum 3.3meg
+ROFF89a p15 i3 1.042meg
+X89a i3 sum amp gain={lo} most=380u
+X90a 0 sum out opamp
+R495 sum out 100k
+R625 sum q1 22k
+C328 q1 out 0.0022u
+C329 sum out 10p

@@ -1,0 +1,23 @@
+.param gain=-1 most=1m
+C69 in a 1u
+R125 a b 33k
+X49 b sum amp gain={gain} most={most}
+X50b 0 sum co opamp
+R135 sum co 4.7k
+C73 sum co 33p
+C137 co h 1u
+R617 h 0 47k
+X65a h i o5 opamp
+R282 i o5 100k
+R281 i i2 47k
+C138 i2 0 1u
+R289 o5 z 2.2k
+RD30 z zz 10
+D30 zz 0 Z10PAIR
+D28 0 zz Z10PAIR
+C141 z y 0.047u
+R290 y 0 1meg
+RQ25 y w 60
+R279 w 0 1meg
+C140 w out 1u
+R284 out 0 470k

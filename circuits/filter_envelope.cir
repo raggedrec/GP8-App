@@ -1,0 +1,17 @@
+.param sens=0.5
+VP p15 0 15
+VM m15 0 -15
+C127 in a 1u
+R250 a i8 47k
+C128 a a1 0.022u
+R249 a1 i8 10k
+R259 p15 bias 120k
+R255 bias m15 100k
+R258 bias i8 100k
+R254 bias 0 100k
+ROFF60b p15 i8 1.875meg
+X60b i8 v amp gain={sens} most=315u
+R110 v 0 100k
+R245 in v 1meg
+C130 v out 0.1u
+R257 out 0 150k

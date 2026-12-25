@@ -65,6 +65,47 @@ auto sine(double hz, double peak) {
     return [=](int i) { return peak * std::sin(2.0 * std::numbers::pi * std::fmod(hz * i / kRate, 1.0)); };
 }
 
+// Every control of every effect, each at a value of its own.
+const std::map<const char*, float> kAllMoved{
+    {"df_on", 1.0f}, {"df_sens", 61.0f},  {"df_cutoff", 42.0f}, {"df_q", 73.0f},  {"df_up", 0.0f},
+    {"cs_on", 1.0f}, {"cs_attack", 34.0f}, {"cs_sustain", 85.0f},
+    {"od_on", 1.0f}, {"od_tone", 26.0f},  {"od_drive", 37.0f},  {"od_turbo", 1.0f},
+    {"ds_on", 1.0f}, {"ds_tone", 68.0f},  {"ds_dist", 19.0f},
+    {"ph_on", 1.0f}, {"ph_rate", 81.0f},  {"ph_depth", 92.0f},  {"ph_resonance", 13.0f},
+    {"eq_on", 1.0f}, {"eq_hi", -14.0f},   {"eq_mid", 25.0f},    {"eq_lo", 36.0f}, {"eq_level", 57.0f}};
+
+unit::Knobs allMoved() {
+    unit::Knobs k;
+    k.filter = {true, 61, 42, 73, false};
+    k.compressor = {true, 34, 85};
+    k.overdrive = {true, 26, 37, true};
+    k.distortion = {true, 68, 19};
+    k.phaser = {true, 81, 92, 13};
+    k.equalizer = {true, -14, 25, 36, 57};
+    return k;
+}
+
+// The largest difference between the app and the unit itself while both play the same note. INPUT LEVEL is a gain before
+// the unit, and MASTER VOLUME one after it.
+double differenceFromUnit(Host& host, const unit::Knobs& knobs, double before = 1.0, double after = 1.0) {
+    const auto note = sine(220, 0.05);
+    unit::Rack alone;
+    alone.prepare(kRate, kBlock);
+    alone.setKnobs(knobs);
+    host.rack.prepareToPlay(kRate, kBlock);
+    host.position = 0;
+    const auto found = host.play(0.5, note)[0];
+    std::vector<float> wanted(found.size());
+    for (size_t i = 0; i < wanted.size(); ++i)
+        wanted[i] = static_cast<float>(note(static_cast<int>(i)) * before * unit::kVoltsAtFullScale);
+    for (size_t start = 0; start < wanted.size(); start += kBlock)
+        alone.process(wanted.data() + start, kBlock);
+    double worst = 0.0;
+    for (size_t i = 0; i < wanted.size(); ++i)
+        worst = std::max(worst, std::abs(found[i] - wanted[i] * after / unit::kVoltsAtFullScale));
+    return worst;
+}
+
 // The same noise every time, between -1 and 1.
 double noise(int i) {
     juce::Random random(i);
@@ -213,10 +254,13 @@ TEST_CASE("the output never passes the safe ceiling") {
     set(host.rack, "input_level", 24);
     set(host.rack, "od_drive", 100);
     set(host.rack, "master_volume", 100);
+    // The input amp clips before a normal sound gets this loud. Narrow pulses still do, because the capacitors after it
+    // move the middle of the wave away from 0 V.
+    const auto pulses = [](int i) { return i % 100 < 10 ? 1.0 : -1.0; };
     double loudest = 0.0;
     for (const float on : {1.0f, 0.0f}) {
         set(host.rack, "od_on", on);
-        const auto out = host.play(0.5, noise);
+        const auto out = host.play(0.5, pulses);
         for (const double v : out[0])
             loudest = std::max(loudest, std::abs(v));
     }
@@ -238,9 +282,8 @@ TEST_CASE("invalid samples never reach the speakers") {
 }
 
 TEST_CASE("a project reopens with exactly the same settings") {
-    const std::map<const char*, float> wanted{{"power", 0.0f},     {"input_level", -7.5f}, {"od_on", 0.0f},
-                                              {"od_tone", 83.0f},  {"od_drive", 12.0f},    {"od_turbo", 1.0f},
-                                              {"master_volume", 41.0f}};
+    auto wanted = kAllMoved;
+    wanted.insert({{"power", 0.0f}, {"input_socket", 1.0f}, {"input_level", -7.5f}, {"master_volume", 41.0f}});
     juce::MemoryBlock saved;
     {
         Host host;
@@ -264,11 +307,68 @@ TEST_CASE("a project reopens with exactly the same settings") {
         CHECK(get(reopened.rack, id) == Approx(value));
 }
 
+TEST_CASE("every control means the same in the app as in the unit") {
+    Host host;
+    CHECK(differenceFromUnit(host, allMoved()) > 1e-3);  // they do change the sound
+    for (const auto& [id, value] : kAllMoved)
+        set(host.rack, id, value);
+    CHECK(differenceFromUnit(host, allMoved()) < 1e-5);
+}
+
+// Saved by version 0.1.2.
+TEST_CASE("a song made with stage 1 opens unchanged") {
+    const auto song = juce::parseXML(R"(<?xml version="1.0" encoding="UTF-8"?>
+<RackEight>
+  <PARAM id="input_level" value="-7.5"/>
+  <PARAM id="input_socket" value="0.0"/>
+  <PARAM id="master_volume" value="41.0"/>
+  <PARAM id="od_drive" value="12.0"/>
+  <PARAM id="od_on" value="1.0"/>
+  <PARAM id="od_tone" value="83.0"/>
+  <PARAM id="od_turbo" value="1.0"/>
+  <PARAM id="power" value="1.0"/>
+</RackEight>)");
+    REQUIRE(song != nullptr);
+    juce::MemoryBlock saved;
+    juce::AudioProcessor::copyXmlToBinary(*song, saved);
+
+    Host host;
+    for (const auto& [id, value] : kAllMoved)  // whatever was playing before
+        set(host.rack, id, value);
+    host.rack.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+    for (const auto& [id, value] : std::map<const char*, float>{{"input_level", -7.5f}, {"master_volume", 41.0f},
+                                                                {"od_drive", 12.0f},    {"od_on", 1.0f},
+                                                                {"od_tone", 83.0f},     {"od_turbo", 1.0f}}) {
+        INFO(id);
+        CHECK(get(host.rack, id) == Approx(value));
+    }
+    for (const char* id : {"df_on", "cs_on", "ds_on", "ph_on", "eq_on"}) {
+        INFO(id);
+        CHECK(get(host.rack, id) == 0.0f);
+    }
+    unit::Knobs wanted;
+    wanted.overdrive = {true, 83, 12, true};
+    CHECK(differenceFromUnit(host, wanted, std::pow(10.0, -7.5 / 20.0), 41.0 / 70.0) < 1e-5);
+}
+
+TEST_CASE("a new song starts with only the overdrive on") {
+    Host host;
+    for (const auto& [id, value] : std::map<const char*, float>{
+             {"df_on", 0.0f}, {"df_sens", 50.0f}, {"df_cutoff", 50.0f}, {"df_q", 50.0f}, {"df_up", 1.0f},
+             {"cs_on", 0.0f}, {"cs_attack", 50.0f}, {"cs_sustain", 50.0f}, {"od_on", 1.0f}, {"ds_on", 0.0f},
+             {"ds_tone", 50.0f}, {"ds_dist", 50.0f}, {"ph_on", 0.0f}, {"ph_rate", 50.0f}, {"ph_depth", 50.0f},
+             {"ph_resonance", 50.0f}, {"eq_on", 0.0f}, {"eq_hi", 0.0f}, {"eq_mid", 0.0f}, {"eq_lo", 0.0f},
+             {"eq_level", 100.0f}}) {
+        INFO(id);
+        CHECK(get(host.rack, id) == value);
+    }
+}
+
 TEST_CASE("tells the host how late it is") {
     Host host;
-    unit::OverdriveUnit unit;
-    unit.prepare(kRate, kBlock);
-    CHECK(host.rack.getLatencySamples() == unit.latencySamples());
+    unit::Rack rack;
+    rack.prepare(kRate, kBlock);
+    CHECK(host.rack.getLatencySamples() == rack.latencySamples());
 }
 
 TEST_CASE("the meter shows the level after INPUT LEVEL, and falls 20 dB per second") {

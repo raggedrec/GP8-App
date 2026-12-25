@@ -93,6 +93,8 @@ The number is the one the rack uses for pedal assignment. "Voltage" is what the 
 
 **Corrected while planning stage 1.** Table B contradicts itself: its printed legend has the two symbols for the 0–100 controls swapped compared with its own drawing. The drawing is right. In the overdrive circuit, 0 V on DRIVE gives the most gain and 5 V on TONE gives the most treble, and page 10 shows nothing that inverts the signals in between. The column below follows the drawing. Each later effect is checked against its own circuit in its own stage.
 
+**Corrected while planning stage 2.** SUSTAIN was listed as 0 V to 5 V. Its circuit inverts (IC67a), so 5 V gives the least sustain and 0 V the most. The others in the analog effects were right.
+
 | # | Effect | Control | Range | Voltage |
 |---|---|---|---|---|
 | 1 | Dynamic Filter | SENS | 0–100 | 0 V to 5 V |
@@ -100,7 +102,7 @@ The number is the one the rack uses for pedal assignment. "Voltage" is what the 
 | 3 | | Q | 0–100 | 5 V to 0 V |
 | 4 | | UP/DOWN | DOWN, UP | 5 V, 0 V |
 | 5 | Compressor | ATTACK | 0–100 | 0 V to 5 V |
-| 6 | | SUSTAIN | 0–100 | 0 V to 5 V |
+| 6 | | SUSTAIN | 0–100 | 5 V to 0 V |
 | 7 | Overdrive | TONE | 0–100 | 0 V to 5 V |
 | 8 | | DRIVE | 0–100 | 5 V to 0 V |
 | 9 | | TURBO | OFF, ON | 0 V, 5 V |

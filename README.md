@@ -2,9 +2,9 @@
 
 A digital version of a 1987 guitar effects rack, as an app and as a plugin for Mac and Windows. Guitar in, processed sound out, live. Each original circuit is calculated part by part from its schematic, not copied from recordings. What is still an estimate, or simplified for now, is listed in the guide.
 
-**Status: stage 1 of 5.** The overdrive works, with both of its circuits and a simple version of the front panel. "Rack Eight" is a placeholder name.
+**Status: stage 2 of 5.** The six analog effects work: Dynamic Filter, Compressor, Overdrive, Distortion, Phaser and Equalizer. Digital Delay and Digital Chorus come next. "Rack Eight" is a placeholder name.
 
-- **Try it:** [docs/TRYING-STAGE-1.md](docs/TRYING-STAGE-1.md)
+- **Try it:** [docs/TRYING-IT.md](docs/TRYING-IT.md)
 - **The design, and what comes next:** [docs/superpowers/specs/2026-12-24-gp8-digital-unit-design.md](docs/superpowers/specs/2026-12-24-gp8-digital-unit-design.md)
 
 This is an independent project. It is not affiliated with, endorsed by or sponsored by Roland Corporation. Roland and GP-8 are trademarks of their owner, and are named here only to say what the circuits are based on.
@@ -34,7 +34,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 On Linux, install the packages listed in `.github/workflows/checks.yml` first. For the engine and the unit alone, which build much faster, add `-DBUILD_PLUGIN=OFF`.
 
-With ngspice installed, this checks the circuit files against Roland's published levels. Use `--write` instead to redo the reference values that the tests compare with.
+With ngspice installed, this checks the circuit files against Roland's published figures. Use `--write` instead to redo the reference values that the tests compare with.
 
 ```bash
 python3 tools/make_reference.py --check
