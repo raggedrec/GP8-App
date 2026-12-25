@@ -330,12 +330,16 @@ void RackProcessor::followMidi() {
         return;
     if (const int pedal = pedalNow; pedal > 0) {
         const auto& control = kControls[static_cast<size_t>(pedal - 1)];
-        auto* parameter = params.getParameter(control.id);
-        parameter->beginChangeGesture();
-        parameter->setValueNotifyingHost(parameter->convertTo0to1(atPedal(control, position)));
-        parameter->endChangeGesture();
+        moveSetting(control.id, atPedal(control, position));
     }
     pedalPosition.compare_exchange_strong(position, -1);
+}
+
+void RackProcessor::moveSetting(const char* id, float value) {
+    auto* parameter = params.getParameter(id);
+    parameter->beginChangeGesture();
+    parameter->setValueNotifyingHost(parameter->convertTo0to1(value));
+    parameter->endChangeGesture();
 }
 
 void RackProcessor::setMidi(Midi midi) noexcept {

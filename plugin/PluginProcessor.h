@@ -27,6 +27,7 @@ public:
     juce::Result writePatch(int slot) { return bank.write(slot, current()); }  // changes nothing you hear
     void rename(const std::string& name);
     void setPedal(int pedal);  // 1 to 27, or 0 for none
+    void moveSetting(const char* id, float value);  // as a hand would, so that a music program can record it
     int loads() const noexcept { return loadsDone.load(); }  // counts up with every patch or song loaded
     PatchBank& patches() noexcept { return bank; }
 
