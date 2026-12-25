@@ -129,7 +129,7 @@ The number is the one the rack uses for pedal assignment. "Voltage" is what the 
 
 - **The six analog effects, the input amp, the master volume and the Line Out filter** are simulated from the schematics on service notes pages 12 and 15: every resistor, capacitor, diode and transistor in the signal path, and the control circuits that move them. Purely linear sections may be solved ahead of time as long as the result is the same.
 - **Overdrive is two circuits.** TURBO switches between them; it is not a gain boost.
-- **Delay and chorus [my call]:** the analog filters and companders around the digital chips are simulated from the schematic too. The chips' insides are not published, so they are rebuilt from the published figures: 12-bit conversion for both, a 50 kHz sample rate for chorus. The 12 transistor followers in the filters next to the converters are treated as perfect ones, at most 0.12 dB off. Accepted by the owner with the stage 3 plan.
+- **Delay and chorus [my call]:** the analog filters and companders around the digital chips are simulated from the schematic too. The chips' insides are not published, so they are rebuilt from the published figures: 12-bit conversion for both, a 50 kHz sample rate for chorus. The 12 transistor followers in the filters next to the converters are treated as perfect ones, at most 0.2 dB off. Accepted by the owner with the stage 3 plan.
 - **Effect switching** is free of clicks.
 
 ### A known error in Roland's schematic

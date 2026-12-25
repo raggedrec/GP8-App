@@ -18,7 +18,7 @@ This is an independent project. It is not affiliated with, endorsed by or sponso
 | `unit/` | The rack: circuits joined together, knobs, switches, and every estimate in `UnitSettings.h` |
 | `plugin/` | The app, the plugin and the panel. The product name is in `Branding.h` |
 | `tests/` | Checks against Roland's service notes, against ngspice, and of everything a player can do |
-| `tools/` | `make_reference.py` runs ngspice. `bench.cpp` measures computer load. `write_code.cpp` writes each circuit's code |
+| `tools/` | `make_reference.py` runs ngspice. `bench.cpp` measures computer load. `build_on_mac.sh` builds, tests and installs everything on a Mac. `write_code.cpp` writes each circuit's code |
 
 ## Building and testing
 

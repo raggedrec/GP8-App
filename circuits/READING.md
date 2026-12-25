@@ -2,8 +2,8 @@
 
 Every part that comes from Roland's schematic, read twice, separately, from the
 [GP-8 Service Notes](https://www.synfo.nl/servicemanuals/Roland/GP-8_SERVICE_NOTES.pdf) (April 1987).
-Where the two readings differ, the scan decides and the difference is noted here. So far none differ. One value, R437, is
-read the same twice but is a misprint: the reasons are in `docs/STAGE-3-CIRCUITS.md`.
+Where the two readings differ, the scan decides and the difference is noted here. So far none differ. Three values
+are misprints in the schematic, R437, R430 and C303: the reasons are in `docs/STAGE-3-CIRCUITS.md`.
 
 The circuit files in this folder are the only place these values are used, except for the resistors around the control
 pins, which are in `unit/Controls.cpp`. If you change one, change it there and in `tools/make_reference.py`, then run

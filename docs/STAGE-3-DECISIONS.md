@@ -34,7 +34,7 @@ If it gets tight, the next thing to try is running the simple circuits several a
 | Turning PRE DELAY or DEPTH glides there in 30 ms | A jump would click | One number |
 | When D.TIME moves, the echo fades out, then the reading place jumps, then it fades back in | The silence is in the schematic. The exact moment of the jump is not known. Before the fade it would click | At most, the original has a small click that this does not |
 | Turning the delay off and on again within D.TIME can bring back an old echo | As in the original: its memory goes on recording. POWER off empties it | One line |
-| With one speaker or a mono track you get half of each side | As the original does with only one jack used | One line |
+| A mono track, or a sound device with a single output, gets half of each side | As the original does with only one jack used. One speaker on the left socket of a stereo device gets the left side only: the app cannot know | One line |
 | OUTPUT starts on NORMAL | As loud and as bright as 0.2.1, so old songs do not change | One word |
 | Both new effects start off, with their knobs on the factory sounds Slapback Echo and Digital Chorus | One press of a key gives a sound of the original's own | Eight numbers in `plugin/PluginProcessor.cpp` |
 | Music programs are told how long the echoes last, for the chorus's F.BACK too, and 20 seconds at most | Otherwise an export cuts them off. The chorus at F.BACK 100 rings for up to 12 seconds | Nothing |
@@ -55,7 +55,7 @@ If the last column is empty, being wrong costs nothing you could hear or see.
 
 | Decision | Why | If it is wrong |
 |---|---|---|
-| **The one shortcut:** 12 transistor followers in the filters next to the converters are treated as perfect ones, with their 18.1 ohm and base current counted | Solved with real transistors they would cost 13% of a core more, and still be up to 2 dB wrong at 15 kHz, because these filters are so steep. Solved exactly, they are within 0.12 dB up to 15 kHz | Their own overtones, 58 dB or more below the note, are missing |
+| **The one shortcut:** 12 transistor followers in the filters next to the converters are treated as perfect ones, with their 18.1 ohm and base current counted | Solved with real transistors they would cost 13% of a core more, and still be up to 2 dB wrong at 15 kHz, because these filters are so steep. Solved exactly, they are within 0.2 dB up to 15 kHz | Their own overtones, 58 dB or more below the note, are missing |
 | The level chips have circuit files of their own, and so has the feedback | The effect's switch sits between them and the mixer, so a knob turned while the effect is off must not be heard | |
 | The chorus's dry path runs even with the chorus off | As in the rack. The delay's input amplifier adds treble that only the chorus's mixer takes off again | |
 | Each chip writes a step two samples after the moment it belongs to, and reads as if it had not | The calculation knows the voltage only then. The echo still arrives on time at any sample rate | |
@@ -64,6 +64,8 @@ If the last column is empty, being wrong costs nothing you could hear or see.
 | The loss from a converter's output standing still is taken off before the stretch, not after | The stretch doubles it. The plan's way was up to 2.2 dB wrong at 12 kHz | |
 | The right side of the chorus is compared at 3 notes, the left at 63 | Same parts | A fault in the right side alone would show up less finely |
 | `master.cir` ends where OUTPUT and LINE OUT part | Both start there | |
+| Below 25 kHz the rack runs faster inside, four or eight times the computer's rate | A headset with its microphone in use runs at 16 or 24 kHz. Twice that is slower than the chorus's chip, which then made loud noise | |
+| When a music program asks the plugin to start afresh, it does what POWER off and on does | Otherwise the last echoes of one take land at the start of the next | |
 | SEND switches without a fade | Only tests can choose it | |
 | The app rounds every knob to a whole number | JUCE keeps some a hair off, 58.999996 for 59, and a 12-bit converter can turn that into a step | |
 | `bench` measures five factory sounds whole. Country Pickin is no longer one of them | They now include their delay and chorus | |

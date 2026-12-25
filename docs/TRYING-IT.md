@@ -9,7 +9,7 @@ Version 0.3.0 plays all eight of the original's effects: Dynamic Filter, Compres
 - **OUTPUT** chooses which of the original's sockets you hear. See section 4.
 - **MASTER VOLUME is the original's own circuit now,** no longer a plain volume control.
 
-Songs you made with 0.2.1 open with both new effects off, and as loud as before within half a decibel. If you come from 0.1.2, the overdrive's TONE is 5 to 7 dB brighter than there, because 0.1.2 was wrong.
+Songs you made with 0.2.1 open with both new effects off. From MASTER VOLUME 50 up they are as loud as before, within half a decibel. Below that they are quieter, as on the original: 1 decibel at 35, 2 at 19 and 5 at 10. If you come from 0.1.2, the overdrive's TONE is 5 to 7 dB brighter than there, because 0.1.2 was wrong.
 
 **Use headphones the first time.** The app starts MUTED every time you open it, so nothing can howl before you are ready.
 
@@ -19,6 +19,24 @@ Songs you made with 0.2.1 open with both new effects off, and as loud as before 
 2. Click the newest line with a green tick.
 3. At the bottom, under **Artifacts**, click `RackEight-mac.zip` or `RackEight-windows.zip`. GitHub deletes these after 90 days.
 4. Unzip it.
+
+**No new version there, or GitHub's free minutes used up? Build it on your own Mac.** It is free, and takes a while the first time.
+
+1. Open **Terminal**, paste this and follow what it says:
+
+   ```bash
+   xcode-select --install
+   ```
+
+2. Get CMake from <https://cmake.org/download> (the macOS `.dmg`) and drag it into Applications.
+3. On the project's GitHub page click **Code**, then **Download ZIP**, and unzip it.
+4. Quit Rack Eight and your music program. In Terminal type `cd`, a space, drag the unzipped folder in and press return. Then paste this:
+
+   ```bash
+   bash tools/build_on_mac.sh
+   ```
+
+It tests everything first and installs nothing if a test fails. Then it puts the app and both plugins in place, instead of older ones, so go straight to section 3. It also prints how much of a core the rack needs on your Mac.
 
 ## 2. Install
 
@@ -134,7 +152,7 @@ If you hear crackling, choose a 256-sample buffer first. If that does not help, 
 - All eight effects come from the original's schematics, part by part. Wherever its maker published a figure, ours was checked against it: both overdrive levels, the compressor's 35 dB, the equalizer's 15 dB either way, the shape of a wave through the phaser, how fast the phaser sweeps, how high the delay and chorus reach, and where the chorus's F.BACK is just about to howl.
 - **The chorus's RATE, DEPTH and PRE DELAY are guesses.** The slowest and fastest RATE and the longest PRE DELAY come from a smaller unit with the same chip. Everything between is a guess that fits the names of the factory sounds. DEPTH is a guess altogether.
 - **What goes on inside the two digital chips is not published.** How finely they measure the sound is certain. How often the delay does it, 31,250 times a second, is worked out from its memory and its longest delay.
-- **One shortcut.** Twelve transistors in the filters around the digital chips are treated as perfect ones. In a separate simulator, that changes the sound by 0.12 dB at most.
+- **One shortcut.** Twelve transistors in the filters around the digital chips are treated as perfect ones. In a separate simulator, that changes the sound by 0.2 dB at most.
 - **The Dynamic Filter has no published figure.** A second, separate simulator agrees with our calculation, but both read the same parts list. A part read wrongly from the schematic would not show up there.
 - **How DRIVE behaves between 0 and 100 is an estimate.** It depends on a light-sensitive part whose exact curve nobody has published.
 - **The -12 on the meter is an estimate** of how hard a guitar with strong pickups hits the real rack. The factory sounds support it: they come out most evenly loud at about -16, and nearly as evenly anywhere from -10 to -22. If the distorting effects feel too heavy all the time, try -18.
