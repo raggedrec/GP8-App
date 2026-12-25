@@ -56,7 +56,9 @@ Found by the final review. All three are rare, and none loses a stored patch.
 
 ## What was checked, and what was not
 
-All 295 tests pass on the Mac. 294 of them also passed with memory checking on. The finished VST3 was run in a small test program. Apple's `auval` passes on the AU. It warns that a plugin that takes MIDI should be of another kind, which is the choice about Logic above. Not run yet: pluginval, Windows, Logic, Ableton Live, and the app by hand. The Linux check on GitHub now runs pluginval at strictness 7 instead of 5, so that it goes through all 128 patches.
+All 296 tests pass on the Mac. 294 of them also passed with memory checking on. Version 0.4.1 passes the tests and pluginval at strictness 5 on GitHub's Mac and Windows machines. Apple's `auval` passes on the AU. It warns that a plugin that takes MIDI should be of another kind, which is the choice about Logic above. The app was tried by hand on the Mac, muted. Not run yet: Logic, Ableton Live, a real pedal, and Windows by hand.
+
+The Linux check on GitHub now runs pluginval at strictness 7 instead of 5, so that it goes through all 128 patches. It found a fault that every version so far has, 0.4.1 too: a music program that had sent an on/off switch a value between off and on, such as 0.7, still read 0.7 after a song had loaded. The sound was right, because the switch counted as on. It now reads fully on or fully off.
 
 ## The computer load
 

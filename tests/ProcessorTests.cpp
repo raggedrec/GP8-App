@@ -348,6 +348,22 @@ TEST_CASE("a project reopens with exactly the same settings") {
         CHECK(get(reopened.rack, id) == Approx(value));
 }
 
+// A music program may send a switch any value from 0 to 1.
+TEST_CASE("a song puts every setting back, whatever the music program had sent") {
+    Host host;
+    juce::MemoryBlock song;
+    host.rack.getStateInformation(song);
+    for (auto* setting : host.rack.getParameters()) {
+        const float before = setting->getValue();
+        for (const float sent : {0.3f, 0.7f}) {
+            INFO(setting->getName(50).toStdString() << " after " << sent);
+            setting->setValueNotifyingHost(sent);
+            host.rack.setStateInformation(song.getData(), static_cast<int>(song.getSize()));
+            CHECK(setting->getValue() == Approx(before));
+        }
+    }
+}
+
 TEST_CASE("every control means the same in the app as in the unit") {
     Host host;
     CHECK(differenceFromUnit(host, allMoved()) > 1e-3);  // they do change the sound

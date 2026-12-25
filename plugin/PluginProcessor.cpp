@@ -14,6 +14,12 @@ constexpr double kGlideSeconds = 0.020;  // INPUT LEVEL
 constexpr float kMeterFloorDb = -100.0f;
 constexpr double kMeterFallDbPerSecond = 20.0;
 
+// JUCE's own switch keeps a value such as 0.7 from the music program, even after a song has turned it fully on.
+struct Switch : juce::AudioParameterBool {
+    using AudioParameterBool::AudioParameterBool;
+    float getValue() const override { return get() ? 1.0f : 0.0f; }
+};
+
 juce::AudioProcessorValueTreeState::ParameterLayout makeParameters() {
     using juce::ParameterID;
     // The version is that of the stage that added the setting. Some hosts need it to keep a song's automation in place.
@@ -22,7 +28,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout makeParameters() {
         return std::make_unique<juce::AudioParameterInt>(ParameterID(id, version), label, least, most, start);
     };
     const auto button = [&version](const char* id, const char* label, bool start) {
-        return std::make_unique<juce::AudioParameterBool>(ParameterID(id, version), label, start);
+        return std::make_unique<Switch>(ParameterID(id, version), label, start);
     };
     juce::AudioProcessorValueTreeState::ParameterLayout all;
     all.add(button("power", "POWER", true),
