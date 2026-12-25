@@ -2,7 +2,7 @@
 
 A digital version of a 1987 guitar effects rack, as an app and as a plugin for Mac and Windows. Guitar in, processed sound out, live. Each original circuit is calculated part by part from its schematic, not copied from recordings. What is still an estimate, or simplified for now, is listed in the guide.
 
-**Status: stage 3 of 5.** All eight effects work: Dynamic Filter, Compressor, Overdrive, Distortion, Phaser, Equalizer, Digital Delay and Digital Chorus, in stereo, with both of the original's outputs. The full front panel and the 128 memories come next. "Rack Eight" is a placeholder name.
+**Status: stage 4 of 5.** The whole rack works: all eight effects in stereo, the front panel with its keys and dial, the 128 factory patches, your own patches, and pedals over MIDI. "Rack Eight" is a placeholder name.
 
 - **Try it:** [docs/TRYING-IT.md](docs/TRYING-IT.md)
 - **The design, and what comes next:** [docs/superpowers/specs/2026-12-24-gp8-digital-unit-design.md](docs/superpowers/specs/2026-12-24-gp8-digital-unit-design.md)
@@ -16,7 +16,7 @@ This is an independent project. It is not affiliated with, endorsed by or sponso
 | `circuits/` | The circuits as text. The app and ngspice (a standard circuit simulator) read the same files |
 | `engine/` | Solves a circuit, one sample at a time. During the build it also writes program code of its own for each circuit, which is several times faster |
 | `unit/` | The rack: circuits joined together, knobs, switches, and every estimate in `UnitSettings.h` |
-| `plugin/` | The app, the plugin and the panel. The product name is in `Branding.h` |
+| `plugin/` | The app, the plugin, the patches and the panel. `FrontPanel` is what the keys do, `RackEditor` only draws it. The factory patches are in `factory-patches.csv`, the product name in `Branding.h` |
 | `tests/` | Checks against Roland's service notes, against ngspice, and of everything a player can do |
 | `tools/` | `make_reference.py` runs ngspice. `bench.cpp` measures computer load. `build_on_mac.sh` builds, tests and installs everything on a Mac. `write_code.cpp` writes each circuit's code |
 

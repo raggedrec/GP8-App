@@ -1,6 +1,6 @@
 # Digital GP-8: design
 
-Status: approved by the owner on 2026-12-24. Stage 1 is next.
+Status: approved by the owner on 2026-12-24. Stages 1 to 4 are built. What stage 4 settled is in `docs/STAGE-4-DECISIONS.md`.
 
 Each decision is marked **[asked]** (the owner said it) or **[my call]** (proposed here, open to correction).
 
@@ -66,15 +66,16 @@ From the manual, pages 8 to 13 and 24 to 27, and the diagram printed on the lid.
 | Value | VALUE while in Edit. Both decimal points light and the value flashes | The dial changes the value and you hear it live. On EFFECT ON/OFF, 1–8 toggle effects. On NAME EDIT, the dial picks a letter and 7/8 move the cursor. EDIT keeps the change, ESCAPE restores the old value |
 | Save | WRITE from Edit | Shows `WRITING....` and stores the patch in its slot |
 | Copy | COPY, choose a destination, WRITE | Shows `DESTINATION GP-A BK-1 NB-1`, then `COPYING....` |
-| MIDI | MIDI, then VALUE, dial, and MIDI to keep | Sets MIDI CHANNEL (1–16) and OMNI ON/OFF. The rack's BULK DUMP page is left out |
+| MIDI | MIDI, then VALUE, dial, and MIDI to keep | Sets MIDI CHANNEL (1–16) and OMNI ON/OFF. Two pages are added, EXPRESSION PEDAL and MUTE PEDAL: in Value, moving a pedal assigns it. The rack's BULK DUMP page is left out |
 
 - ESCAPE from Edit drops unsaved changes and reloads the patch. Choosing another patch also drops them, as on the rack.
 - GROUP and BANK changes load the new patch at once and keep the current number. The manual does not say when the rack switches. **[my call]**
 - In a plugin, the project reopens with exactly the sound it was saved with, including edits not stored to a slot. **[my call]**
+- Touching a control in the drawer opens its page in Edit, so WRITE stores it and ESCAPE drops it. **[my call]**
 
 ### Foot control
 
-Follows the manual's MIDI chart: Program Change 0–127 selects a patch, controller 16 is the expression pedal, controller 80 is the mute pedal. Each patch chooses which one of the 27 controls the pedal moves, or none. The app also lets you assign any other pedal by moving it. **[my call]**
+Follows the manual's MIDI chart: Program Change 0–127 selects a patch, controller 16 is the expression pedal, controller 80 is the mute pedal. Each patch chooses which one of the 27 controls the pedal moves, or none. The app also lets you assign any other pedal by moving it. **[my call]** Pedals reach the app and the VST3. Logic most likely keeps them from an AU of this kind, and the kind stays, because older songs would not find the plugin otherwise.
 
 ## What you hear
 

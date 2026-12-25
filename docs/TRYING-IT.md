@@ -1,15 +1,15 @@
 # Trying Rack Eight
 
-Version 0.3.0 plays all eight of the original's effects: Dynamic Filter, Compressor, Overdrive, Distortion, Phaser, Equalizer, Digital Delay and Digital Chorus. "Rack Eight" is a placeholder name.
+Version 0.4.0 is the whole rack: all eight effects, the front panel with its keys and dial, the 128 factory patches, your own patches, and pedals. "Rack Eight" is a placeholder name.
 
-**New since 0.2.1:**
+**New since 0.3.0:**
 
-- **Digital Delay** (key 7) and **Digital Chorus** (key 8).
-- **Stereo.** The chorus moves the opposite way on the left and the right, so listen on headphones or two speakers.
-- **OUTPUT** chooses which of the original's sockets you hear. See section 4.
-- **MASTER VOLUME is the original's own circuit now,** no longer a plain volume control.
+- **The front panel works like the original's.** Keys **1** to **8** now choose patches. They no longer switch effects on and off in one press: see section 4.
+- **128 patches,** each with a name. You can change them, name them, copy them and store your own.
+- **Pedals:** change patches, move a control or mute the rack with your foot. See section 6.
+- **ALL KNOBS** opens a drawer with every control at once, as in the earlier versions.
 
-Songs you made with 0.2.1 open with both new effects off. From MASTER VOLUME 50 up they are as loud as before, within half a decibel. Below that they are quieter, as on the original: 1 decibel at 35, 2 at 19 and 5 at 10. If you come from 0.1.2, the overdrive's TONE is 5 to 7 dB brighter than there, because 0.1.2 was wrong.
+Songs you made with an earlier version open with the sound they had. Their patch is called "No Name" and stands on A-1-1. It replaces nothing until you press WRITE. If you come from 0.2.1 or earlier, MASTER VOLUME below 50 is quieter than there, as on the original.
 
 **Use headphones the first time.** The app starts MUTED every time you open it, so nothing can howl before you are ready.
 
@@ -90,42 +90,73 @@ If the meter does not move when you play, check which input is ticked, then try 
 
 In a music program, INPUT 1 is the left side of a stereo track and 2 is the right. On a mono track it makes no difference.
 
-Keys **1** to **8** switch the effects on and off. The bottom line of the display shows the number of each one that is on, and the top line names the one you touched last. The sound always runs through them in that order, as in the original. Double-click a knob to type a number. Alt-click a knob (Option-click on a Mac) to put it back where it started.
+The effects always run in the order of the list on the panel, 1 to 8, as in the original.
 
-## 4. Sounds to try
+**OUTPUT:** choose **LINE OUT** for headphones, studio speakers and recording: it is shaped like a guitar amplifier's speaker. Choose **NORMAL** if you play through a real guitar amplifier. Distorted sounds on NORMAL are harsh in headphones, and they are on the original too.
 
-These are the original's own factory sounds, from the chart in its manual. Switch off every effect that is not listed.
+## 4. Patches
 
-**First, OUTPUT.** Choose **LINE OUT** for headphones, studio speakers and recording: it is shaped like a guitar amplifier's speaker. Choose **NORMAL** if you play through a real guitar amplifier. Distorted sounds on NORMAL are harsh in headphones, and they are on the original too.
+A patch is a whole sound: which effects are on, every control, the volume, a name, and what the pedal moves. There are 128, in groups A and B, each with 8 banks of 8. **A-1-1** means group A, bank 1, number 1.
 
-**One effect at a time:**
+The top line of the display is the patch's name. The bottom line shows the number of each effect that is on, and `*` for each one that is off.
 
-| Sound | Settings | MASTER VOLUME |
-|---|---|---|
-| **Slapback Echo** | Delay: E.LEVEL 59, D.TIME 300, F.BACK 42 | 70 |
-| **Long Delay** | Delay: E.LEVEL 82, D.TIME 815, F.BACK 50 | 70 |
-| **Tight Double** | Delay: E.LEVEL 100, D.TIME 40, F.BACK 55 | 70 |
-| **Digital Chorus** | Chorus: RATE 38, DEPTH 58, E.LEVEL 100, PRE DELAY 35, F.BACK 0 | 65 |
-| **Vibrato** | Chorus: RATE 78, DEPTH 100, E.LEVEL 100, PRE DELAY 35, F.BACK 0 | 65 |
-| **Flange** | Chorus: RATE 14, DEPTH 7, E.LEVEL 100, PRE DELAY 1, F.BACK 80 | 60 |
+**Choose one:**
 
-The knobs of both effects start on Slapback Echo and Digital Chorus, so for those two you only press the key.
+- **1** to **8** choose the number.
+- **BANK**, then **1** to **8**, chooses the bank. Its digit flashes while it waits. Press BANK again if you change your mind.
+- **GROUP** goes from A to B and back.
 
-**Whole sounds:**
+**Change one with the keys and the dial:**
 
-| | Funky | Country Pickin | Lead Guitar 2 | Rock Out | Passing Phase | Tune Up? |
-|---|---|---|---|---|---|---|
-| **1 Dynamic Filter** | SENS 93, CUTOFF 41, Q 44, UP | | | | | |
-| **2 Compressor** | ATTACK 100, SUSTAIN 30 | ATTACK 0, SUSTAIN 13 | ATTACK 87, SUSTAIN 36 | ATTACK 71, SUSTAIN 20 | ATTACK 100, SUSTAIN 27 | ATTACK 100, SUSTAIN 100 |
-| **3 Overdrive** | | | TONE 53, DRIVE 61, TURBO ON | | | |
-| **4 Distortion** | | | | TONE 51, DIST 85 | | |
-| **5 Phaser** | | | | | RATE 38, DEPTH 52, RESONANCE 64 | |
-| **6 Equalizer** | HI 20, MID 13, LO 0, OUT LEVEL 70 | HI 20, MID 4, LO -13, OUT LEVEL 100 | HI 21, MID 13, LO 20, OUT LEVEL 60 | HI -6, MID 20, LO 17, OUT LEVEL 70 | HI 20, MID 20, LO -4, OUT LEVEL 68 | HI 20, MID 10, LO -3, OUT LEVEL 73 |
-| **7 Delay** | E.LEVEL 49, D.TIME 175, F.BACK 50 | E.LEVEL 43, D.TIME 206, F.BACK 48 | E.LEVEL 52, D.TIME 276, F.BACK 53 | E.LEVEL 62, D.TIME 300, F.BACK 55 | E.LEVEL 49, D.TIME 200, F.BACK 51 | E.LEVEL 74, D.TIME 251, F.BACK 57 |
-| **8 Chorus** | | | RATE 7, DEPTH 38, E.LEVEL 100, PRE DELAY 78, F.BACK 0 | RATE 26, DEPTH 15, E.LEVEL 100, PRE DELAY 65, F.BACK 27 | | RATE 52, DEPTH 40, E.LEVEL 75, PRE DELAY 100, F.BACK 62 |
-| **MASTER VOLUME** | 54 | 70 | 50 | 35 | 54 | 19 |
+1. Press **EDIT**. A green point lights.
+2. Turn the **dial** to go through the pages: EFFECT ON/OFF, the controls of the effects that are on, MASTER VOLUME, EV-5 PARAMETER (what the pedal moves) and NAME EDIT.
+3. Press **VALUE**. A second point lights, and what you can change flashes. Turn the dial and listen. On EFFECT ON/OFF, press **1** to **8** instead.
+4. Press **VALUE** again to keep it, or **ESCAPE** to put the old value back. Go on with step 2.
+5. Press **WRITE** to store the patch in its place. Or press **ESCAPE** to drop all your changes.
 
-Most of them are quieter than the plain guitar when you play hard. If you turn MASTER VOLUME up for that, turn it down again before you switch the effects off.
+To turn the dial, drag it up or down, or drag its edge round. The mouse wheel works too, and so do the arrow keys after you have clicked it. For D.TIME, turning fast goes in bigger steps.
+
+**Change one with the drawer:** click **ALL KNOBS**. Turn any knob, or click **ON/OFF** next to an effect's name. The rack opens that control's page by itself, so **WRITE** stores what you did and **ESCAPE** drops it. Double-click a knob to type a number. Alt-click a knob (Option-click on a Mac) to put it on its middle or usual setting.
+
+**Name it:** EDIT, turn the dial to the last page, NAME EDIT, and press VALUE. The dial chooses the letter, **7** goes left and **8** goes right. Then WRITE.
+
+**Copy it to another place:** press **COPY**, choose the place with GROUP, BANK and 1 to 8, and press **WRITE**. What was there before is replaced. ESCAPE leaves without copying. COPY does nothing while you are in Edit. So to keep the old patch and change a copy of it, copy first, then edit.
+
+**What is not stored is lost:**
+
+- Choosing another patch drops your changes, as on the original.
+- **The app opens on A-1-1 every time.** Quitting it drops every change you did not WRITE. It remembers INPUT, INPUT LEVEL, OUTPUT and the MIDI pages.
+- In a music program, the song keeps your sound, stored or not. WRITE only matters if you want to use it elsewhere.
+
+**Your patches are in one file,** shared by the app and the plugin:
+
+| | |
+|---|---|
+| Mac | `~/Library/Application Support/Rack Eight/patches.xml` |
+| Windows | `%APPDATA%\Rack Eight\patches.xml` |
+
+Copy that file and you have a backup. Put it back, and your patches are back. It appears the first time you press WRITE. Some music programs keep their plugins in a box of their own. In those, the plugin has a file, and patches, of its own.
+
+**RESTORE FACTORY PATCHES,** in the drawer, puts back all 128. It asks first: it says how many of your own will go, and you have to click again within five seconds. Your patches stay on the computer next to the file, as `patches-before-restore-` and the date. To get them back, quit Rack Eight and your music program, and rename that file to `patches.xml`.
+
+**What the display may tell you:**
+
+| Display | Meaning |
+|---|---|
+| `WRITING....` or `COPYING....` | Stored |
+| `NOT SAVED!` and `FILE IS BUSY` | Another program is storing a patch at this moment. Press WRITE again |
+| `NOT SAVED!` and `CAN'T WRITE FILE` | The computer does not allow it, or the disk is full. Your sound is still there to try again |
+| `NOT SAVED!` and `NEEDS NEWER APP` | A newer Rack Eight made your patch file. Update this one |
+| `PATCH FILE BAD` and `FACTORY PATCHES` | Your patch file makes no sense, so you see the factory's. The next WRITE keeps the bad file as `patches-damaged-` and the date, and starts a new one |
+| `MUTED` | The mute pedal is down |
+
+## 5. Sounds to try
+
+**One effect at a time:** Tight Double **A-8-2**, Long Delay **A-8-3**, Slapback Echo **A-8-4**, Digital Chorus **A-8-5**, Vibrato **A-8-6**, Flange **A-8-7**. **A-8-8** is your guitar with every effect off.
+
+**Whole sounds:** Tune Up? **A-1-1**, Rock Out! **A-1-2**, Funky! **A-1-3**, Passing Phase **A-1-4**, Lead Guitar 2 **A-1-5**, Country Pickin **A-2-2**.
+
+Many patches are quieter than the plain guitar when you play hard. That is how the original's makers set them.
 
 **What I most need your ears for:**
 
@@ -133,21 +164,46 @@ Most of them are quieter than the plain guitar when you play hard. If you turn M
 2. **Dynamic Filter.** Play softly, then hard. Does it open and close with your picking the way you expect? The original's maker published no figures for it.
 3. **Compressor.** With SUSTAIN high, does a held note fade slowly and evenly?
 4. **DRIVE and DIST low against high.** Do they build up evenly as you turn them, or does it all happen at one end?
-5. **All eight on at once.** Does the sound ever break up or crackle?
+5. **Changing patches while a note rings.** Do you ever hear a click?
+6. **The panel.** Does it look and work like the rack in your photos? What is in the wrong place?
 
 **These are not faults:** turning D.TIME silences the echo for a moment, and F.BACK at 100 repeats for a long time. Both are as in the original.
 
 Please also note anything that crackles, clicks or feels late under your fingers, and which computer and interface you used.
 
-## 5. How much of the computer it uses
+## 6. Pedals
 
-With all eight effects on it takes between a third and a half of one processor core. That is more than the quarter this project aims for, but well below the point where the sound breaks up. The factory sounds above take 10 to 25%. The overdrive and the phaser are the heaviest. An effect that is off takes little.
+You need a MIDI foot controller, or an expression pedal connected to one.
+
+**Which programs pass pedals on:**
+
+| | |
+|---|---|
+| The app | Yes. Tick your controller under **Options**, **Audio/MIDI Settings**, **Active MIDI inputs** |
+| VST3, for example in Ableton Live or Cubase | It should. Send the controller's MIDI to the track or plugin the way your program wants it. Not tried in a real program yet |
+| Logic and GarageBand | Probably not: Logic sends MIDI only to another kind of plugin. Every control can still be automated |
+
+**What they do:**
+
+- **Patches:** MIDI program 0 is A-1-1, 7 is A-1-8, 8 is A-2-1, 64 is B-1-1 and 127 is B-8-8. Many controllers count from 1. Then 1 is A-1-1 and 128 is B-8-8.
+- **The expression pedal** is controller 16. It moves one control, a different one in each patch if you like. Choose it with EDIT, the page **EV-5 PARAMETER**, VALUE, the dial, and WRITE. In most patches it is OFF. A-4-1 to A-4-8 have one from the factory. Try **A-4-1**.
+- **The mute pedal** is controller 80. The rack is silent while it is down.
+
+A pedal's movement is a change like any other: it is stored only if you press EDIT and then WRITE.
+
+**If your pedals send other numbers:** press **MIDI** and turn the dial to EXPRESSION PEDAL or MUTE PEDAL. Press **VALUE**, move the pedal, and press **MIDI** to keep it. The other two pages are MIDI CHANNEL, and OMNI ON/OFF. With OMNI on, Rack Eight listens to every channel.
+
+The app remembers these pages, and so does each song. They are not part of a patch.
+
+## 7. How much of the computer it uses
+
+With all eight effects on it takes between a third and a half of one processor core. That is more than the quarter this project aims for, but well below the point where the sound breaks up. Most patches take 10 to 25%. The overdrive and the phaser are the heaviest. An effect that is off takes little.
 
 Set your interface to 44.1 or 48 kHz. At 96 kHz the calculation has more to do, and with everything on it can fall behind.
 
 If you hear crackling, choose a 256-sample buffer first. If that does not help, tell me which computer you use and which effects were on.
 
-## 6. What is measured and what is a guess
+## 8. What is measured and what is a guess
 
 - All eight effects come from the original's schematics, part by part. Wherever its maker published a figure, ours was checked against it: both overdrive levels, the compressor's 35 dB, the equalizer's 15 dB either way, the shape of a wave through the phaser, how fast the phaser sweeps, how high the delay and chorus reach, and where the chorus's F.BACK is just about to howl.
 - **The chorus's RATE, DEPTH and PRE DELAY are guesses.** The slowest and fastest RATE and the longest PRE DELAY come from a smaller unit with the same chip. Everything between is a guess that fits the names of the factory sounds. DEPTH is a guess altogether.

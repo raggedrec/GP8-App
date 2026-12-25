@@ -41,8 +41,10 @@ struct Load {
 };
 
 // Plays "lead" once untimed, then times every block of "signal". Takes the fastest of a few runs for each block,
-// because other programs can only slow a run down.
-Load measure(const unit::Knobs& knobs, const std::vector<float>& lead, const std::vector<float>& signal) {
+// because other programs can only slow a run down. With "other", it goes to and fro between two sounds, 4 changes a second.
+Load measure(const unit::Knobs& knobs, const std::vector<float>& lead, const std::vector<float>& signal,
+             const unit::Knobs* other) {
+    constexpr size_t blocksPerChange = static_cast<size_t>(kRate / 4 / kBlock);
     using Clock = std::chrono::steady_clock;
     std::vector<double> seconds(signal.size() / kBlock, 1e9);
     Load load;
@@ -55,6 +57,8 @@ Load measure(const unit::Knobs& knobs, const std::vector<float>& lead, const std
             rack.process(&warmUp[i], &right[i], kBlock);
         for (size_t block = 0; block < seconds.size(); ++block) {
             const auto start = Clock::now();
+            if (other != nullptr && block % blocksPerChange == 0)
+                rack.setKnobs(block / blocksPerChange % 2 == 0 ? *other : knobs);
             rack.process(&sound[block * kBlock], &right[block * kBlock], kBlock);
             seconds[block] = std::min(seconds[block], std::chrono::duration<double>(Clock::now() - start).count());
         }
@@ -111,7 +115,7 @@ int main(int argc, char** argv) {
             wanted = argv[i];
     const auto strum = chord(1.0), flatOut = chord(15.8), low = sine(110, 0.3), high = sine(3000, 0.3),
                silence = sine(0, 0);
-    const struct { const char* name; unit::Knobs knobs; const std::vector<float>& signal; } cases[] = {
+    const struct { const char* name; unit::Knobs knobs; const std::vector<float>& signal; const unit::Knobs* other = nullptr; } cases[] = {
         {"Turbo ON, hard strumming", overdrive({true, 50, 100, true}), strum},
         {"Turbo OFF, hard strumming", overdrive({true, 50, 100, false}), strum},
         {"Turbo ON, strumming, INPUT LEVEL +24", overdrive({true, 50, 100, true}), flatOut},
@@ -134,6 +138,7 @@ int main(int argc, char** argv) {
         {"A-1-5 Lead Guitar 2 (lead)", kLeadGuitar2, strum},
         {"A-3-5 Chorus Overtone (lead)", kChorusOvertone, strum},
         {"A-8-5 Digital Chorus", kDigitalChorus, strum},
+        {"Changing patches four times a second", kTuneUp, strum, &kChorusOvertone},
         {"The first six on, Turbo OFF", firstSix(false), strum},
         {"All eight on, Turbo ON", everything(true), strum},
         {"All eight on, Turbo OFF", everything(false), strum},
@@ -147,7 +152,7 @@ int main(int argc, char** argv) {
     for (const auto& c : cases) {
         if (std::strstr(c.name, wanted) == nullptr)
             continue;
-        const auto load = measure(c.knobs, strum, c.signal);
+        const auto load = measure(c.knobs, strum, c.signal, c.other);
         std::printf("%-38s %8.1f%% %12.1f%%\n", c.name, load.average, load.worst);
         std::fflush(stdout);
         if (&c.signal == &strum)
