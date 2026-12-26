@@ -92,19 +92,19 @@ double resonanceVolts(double resonance0to100) { return 5.0 * resonance0to100 / 1
 
 namespace {
 
-// Three of the phaser's knobs reach their chip through the 4.7K in the control voltage's line and 47K, with 4.7K to
-// ground. Pin 3 of both chips has 82K and 1.5K.
-ControlPin phaserPin(double volts) { return joined({{volts, 47e3 + 4.7e3}, {0.0, 4.7e3}}); }
+// The phaser's, the delay's and the chorus's knobs reach their chips through the 4.7K in the control voltage's line and
+// 47K, with 4.7K to ground. Pin 3 of these chips has 82K and 1.5K.
+ControlPin plainPin(double volts) { return joined({{volts, 47e3 + 4.7e3}, {0.0, 4.7e3}}); }
 
 }  // namespace
 
 PhaserGains phaserGains(double rate, double depth) {
-    const auto gains = toneChipGains<2>({phaserPin(rate), phaserPin(depth)}, {82e3, 1.5e3});  // R371, R367, R370, R368
+    const auto gains = toneChipGains<2>({plainPin(rate), plainPin(depth)}, {82e3, 1.5e3});  // R371, R367, R370, R368
     return {gains[0], gains[1]};
 }
 
 double resonanceGain(double volts) {
-    return toneChipGains<2>({phaserPin(volts), phaserPin(volts)}, {82e3, 1.5e3})[0];  // R326, R325
+    return toneChipGains<2>({plainPin(volts), plainPin(volts)}, {82e3, 1.5e3})[0];  // R326, R325
 }
 
 double phaserStage(double pin9Volts) {
@@ -129,6 +129,44 @@ EqualizerGains equalizerGains(double hi, double mid, double lo, double level) {
                                         {47e3, 1e3, 2, 1e3});
     return {gains[0], gains[1], gains[2], gains[3]};
 }
+
+double delayVolts(double knob0to100) { return 5.0 * knob0to100 / 100.0; }
+
+DelayGains delayGains(double feedback, double level) {
+    const auto gains = toneChipGains<2>({plainPin(feedback), plainPin(level)}, {82e3, 1.5e3});  // IC91
+    return {gains[0], gains[1]};
+}
+
+ChorusGains chorusGains(double feedback, double level) {
+    // E.LEVEL's line feeds pin 7 of both chips, so each pin sees it with twice the ohms.
+    auto shared = plainPin(level);
+    shared.ohms *= 2.0;
+    const auto first = toneChipGains<2>({plainPin(feedback), shared}, {82e3, 1.5e3});          // IC83
+    const auto second = toneChipGains<2>({shared, ControlPin{0.0, 1.0}}, {82e3, 1.5e3});  // IC82, whose other half rests
+    return {first[0], first[1], second[0]};
+}
+
+double delayLossDb(double feedback0to100) {
+    constexpr double leastDb = 3.6;  // at F.BACK 100: ngspice, tools/make_reference.py
+    const auto gain = [](double knob) { return delayGains(delayVolts(knob), 0.0).feedback; };
+    return leastDb + 20.0 * std::log10(gain(100.0) / gain(feedback0to100));
+}
+double chorusLossDb(double feedback0to100) {
+    constexpr double leastDb = 0.19;  // the same
+    const auto gain = [](double knob) { return chorusGains(delayVolts(knob), 0.0).feedback; };
+    return leastDb + 20.0 * std::log10(gain(100.0) / gain(feedback0to100));
+}
+
+double chorusHz(double rate0to100) {
+    return kChorusSlowestHz * std::pow(kChorusFastestHz / kChorusSlowestHz, rate0to100 / 100.0);
+}
+double chorusDepthMs(double depth0to100) { return kChorusDepthMs * depth0to100 / 100.0; }
+double chorusPreDelayMs(double preDelay0to100) {
+    return kChorusLeastMs + (kChorusMostMs - kChorusLeastMs) * preDelay0to100 / 100.0;
+}
+
+double masterVolts(double master0to100) { return 5.0 * master0to100 / 100.0; }
+double masterGain(double volts) { return sweepGain(joined({{volts, 47e3 + 4.7e3}, {0.0, 12e3}}).volts); }  // R403, R401
 
 void KnobFilter::prepare(double updatesPerSecond, double seconds) {
     step = 1.0 - std::exp(-1.0 / (updatesPerSecond * seconds));

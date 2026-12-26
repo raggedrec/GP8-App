@@ -11,7 +11,7 @@ public:
     static constexpr int kCharacters = 16, kLines = 2;
 
     DotMatrix() { setOpaque(true); }
-    void setLines(std::array<std::string, kLines> lines);
+    void setLines(std::array<std::string, kLines> lines, int darkFrom = 0, int darkLength = 0);  // dark: of the bottom line
     void paint(juce::Graphics& g) override;
 
 private:

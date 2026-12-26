@@ -1,0 +1,7 @@
+.param volume=-0.3
+C196 in a 1u
+R410 a b 10k
+X80 b c amp gain={volume} most=1.15m
+R38 c n 22k
+X3a 0 n out opamp
+R36 out n 5.6k

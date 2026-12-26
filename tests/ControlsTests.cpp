@@ -146,3 +146,33 @@ TEST_CASE("the equalizer's four controls share one pin") {
     CHECK(at(0, 70).lo / at(-50, 70).lo > 6.0);
     CHECK(at(0, 0).level < 0.0001);
 }
+
+// Worked out by hand: 47K and 4.7K from the knob's voltage, 12K to ground, and a straight line from 40 mV to 1 V.
+TEST_CASE("MASTER VOLUME follows the chip") {
+    CHECK(masterVolts(50) == Approx(2.5));
+    CHECK(masterGain(0.0) == Approx(0.0).margin(1e-5));
+    CHECK(masterGain(0.5) == Approx(-0.028).margin(0.001));
+    CHECK(masterGain(2.5) == Approx(-0.2245).margin(0.001));
+    CHECK(masterGain(3.5) == Approx(-0.3226).margin(0.001));
+    CHECK(masterGain(5.0) == Approx(-0.4697).margin(0.001));
+}
+
+TEST_CASE("E.LEVEL and F.BACK follow the delay's chip") {
+    const auto quiet = delayGains(delayVolts(0), delayVolts(0)), loud = delayGains(delayVolts(100), delayVolts(100));
+    CHECK(quiet.feedback < 0.03);
+    CHECK(quiet.level < 0.03);
+    CHECK(loud.feedback == Approx(loud.level));
+    CHECK(loud.level > 0.7);
+    CHECK(delayGains(delayVolts(100), 0.0).feedback > delayGains(delayVolts(50), 0.0).feedback);
+}
+
+TEST_CASE("E.LEVEL and F.BACK follow the chorus's two chips") {
+    for (const double level : {0.0, 50.0, 100.0}) {
+        const auto gains = chorusGains(0.0, delayVolts(level));
+        CHECK(gains.left == Approx(gains.right).margin(0.01));
+    }
+    CHECK(chorusGains(delayVolts(100), 0.0).feedback > 0.7);
+    // F.BACK shares a chip with the left side, and takes a little of its level away.
+    CHECK(chorusGains(delayVolts(100), delayVolts(50)).left < chorusGains(0.0, delayVolts(50)).left - 0.01);
+    CHECK(chorusGains(0.0, delayVolts(100)).left < delayGains(0.0, delayVolts(100)).level);  // one line feeds two pins
+}

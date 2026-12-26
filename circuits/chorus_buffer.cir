@@ -1,0 +1,4 @@
+C197 in a 1u
+R412 a n 220k
+X92a 0 n out opamp
+R568 out n 220k

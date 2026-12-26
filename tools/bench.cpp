@@ -41,8 +41,10 @@ struct Load {
 };
 
 // Plays "lead" once untimed, then times every block of "signal". Takes the fastest of a few runs for each block,
-// because other programs can only slow a run down.
-Load measure(const unit::Knobs& knobs, const std::vector<float>& lead, const std::vector<float>& signal) {
+// because other programs can only slow a run down. With "other", it goes to and fro between two sounds, 4 changes a second.
+Load measure(const unit::Knobs& knobs, const std::vector<float>& lead, const std::vector<float>& signal,
+             const unit::Knobs* other) {
+    constexpr size_t blocksPerChange = static_cast<size_t>(kRate / 4 / kBlock);
     using Clock = std::chrono::steady_clock;
     std::vector<double> seconds(signal.size() / kBlock, 1e9);
     Load load;
@@ -50,12 +52,14 @@ Load measure(const unit::Knobs& knobs, const std::vector<float>& lead, const std
         unit::Rack rack;
         rack.prepare(kRate, kBlock);
         rack.setKnobs(knobs);
-        auto warmUp = lead, sound = signal;
+        auto warmUp = lead, sound = signal, right = signal;
         for (size_t i = 0; i + kBlock <= static_cast<size_t>(kRate / 2); i += kBlock)
-            rack.process(&warmUp[i], kBlock);
+            rack.process(&warmUp[i], &right[i], kBlock);
         for (size_t block = 0; block < seconds.size(); ++block) {
             const auto start = Clock::now();
-            rack.process(&sound[block * kBlock], kBlock);
+            if (other != nullptr && block % blocksPerChange == 0)
+                rack.setKnobs(block / blocksPerChange % 2 == 0 ? *other : knobs);
+            rack.process(&sound[block * kBlock], &right[block * kBlock], kBlock);
             seconds[block] = std::min(seconds[block], std::chrono::duration<double>(Clock::now() - start).count());
         }
         load.unsolved = rack.unsolvedSamples();
@@ -78,15 +82,26 @@ unit::Knobs only(Effect unit::Knobs::* effect, const Effect& knobs) {
 }
 unit::Knobs overdrive(const unit::OverdriveKnobs& knobs) { return only(&unit::Knobs::overdrive, knobs); }
 
-unit::Knobs everything(bool turbo) {
+unit::Knobs firstSix(bool turbo) {
     return {{true, 50, 50, 50, true}, {true, 50, 100}, {true, 50, 100, turbo}, {true, 50, 100}, {true, 50, 100, 100},
             {true, 50, 50, 50, 70}};
 }
+unit::Knobs everything(bool turbo) {
+    auto k = firstSix(turbo);
+    k.delay = {true, 100, 300, 60};
+    k.chorus = {true, 50, 100, 100, 50, 60};
+    return k;
+}
 
-// Three of the rack's own sounds, from the charts in its owner's manual, without their delay and chorus.
-const unit::Knobs kCountryPickin{{}, {true, 0, 13}, {false}, {}, {}, {true, 20, 4, -13, 100}},
-    kLeadGuitar2{{}, {true, 87, 36}, {true, 53, 61, true}, {}, {}, {true, 21, 13, 20, 60}},
-    kPassingPhase{{}, {true, 100, 27}, {false}, {}, {true, 38, 52, 64}, {true, 20, 20, -4, 68}};
+// Some of the rack's own sounds, whole, from the chart in its owner's manual.
+const unit::Knobs kTuneUp{{}, {true, 100, 100}, {false}, {}, {}, {true, 20, 10, -3, 73}, {true, 74, 251, 57},
+                          {true, 52, 40, 75, 100, 62}, 19},
+    kPassingPhase{{}, {true, 100, 27}, {false}, {}, {true, 38, 52, 64}, {true, 20, 20, -4, 68}, {true, 49, 200, 51}, {}, 54},
+    kLeadGuitar2{{}, {true, 87, 36}, {true, 53, 61, true}, {}, {}, {true, 21, 13, 20, 60}, {true, 52, 276, 53},
+                 {true, 7, 38, 100, 78, 0}, 50},
+    kChorusOvertone{{}, {true, 80, 54}, {true, 63, 32, true}, {}, {}, {true, 10, 8, 20, 65}, {true, 55, 272, 51},
+                    {true, 33, 53, 100, 100, 60}, 21},
+    kDigitalChorus{{}, {}, {false}, {}, {}, {}, {}, {true, 38, 58, 100, 35, 0}, 65};
 
 }  // namespace
 
@@ -100,7 +115,7 @@ int main(int argc, char** argv) {
             wanted = argv[i];
     const auto strum = chord(1.0), flatOut = chord(15.8), low = sine(110, 0.3), high = sine(3000, 0.3),
                silence = sine(0, 0);
-    const struct { const char* name; unit::Knobs knobs; const std::vector<float>& signal; } cases[] = {
+    const struct { const char* name; unit::Knobs knobs; const std::vector<float>& signal; const unit::Knobs* other = nullptr; } cases[] = {
         {"Turbo ON, hard strumming", overdrive({true, 50, 100, true}), strum},
         {"Turbo OFF, hard strumming", overdrive({true, 50, 100, false}), strum},
         {"Turbo ON, strumming, INPUT LEVEL +24", overdrive({true, 50, 100, true}), flatOut},
@@ -116,13 +131,19 @@ int main(int argc, char** argv) {
         {"DISTORTION alone", only(&unit::Knobs::distortion, {true, 50, 100}), strum},
         {"PHASER alone", only(&unit::Knobs::phaser, {true, 50, 100, 100}), strum},
         {"EQUALIZER alone", only(&unit::Knobs::equalizer, {true, 50, 50, 50, 70}), strum},
-        {"A-2-2 Country Pickin (clean)", kCountryPickin, strum},
-        {"A-1-5 Lead Guitar 2 (lead)", kLeadGuitar2, strum},
+        {"DIGITAL DELAY alone", only(&unit::Knobs::delay, {true, 100, 300, 60}), strum},
+        {"DIGITAL CHORUS alone", only(&unit::Knobs::chorus, {true, 50, 100, 100, 50, 60}), strum},
+        {"A-1-1 Tune Up? (clean)", kTuneUp, strum},
         {"A-1-4 Passing Phase (phased)", kPassingPhase, strum},
-        {"All six on, Turbo ON", everything(true), strum},
-        {"All six on, Turbo OFF", everything(false), strum},
-        {"All six on, INPUT LEVEL +24", everything(false), flatOut},
-        {"All six on, silence after playing", everything(false), silence},
+        {"A-1-5 Lead Guitar 2 (lead)", kLeadGuitar2, strum},
+        {"A-3-5 Chorus Overtone (lead)", kChorusOvertone, strum},
+        {"A-8-5 Digital Chorus", kDigitalChorus, strum},
+        {"Changing patches four times a second", kTuneUp, strum, &kChorusOvertone},
+        {"The first six on, Turbo OFF", firstSix(false), strum},
+        {"All eight on, Turbo ON", everything(true), strum},
+        {"All eight on, Turbo OFF", everything(false), strum},
+        {"All eight on, INPUT LEVEL +24", everything(false), flatOut},
+        {"All eight on, silence after playing", everything(false), silence},
         {"Every effect off", overdrive({false, 50, 100, true}), strum},
     };
     double strumming = 0.0;  // the dearest row above this one that is played
@@ -131,7 +152,7 @@ int main(int argc, char** argv) {
     for (const auto& c : cases) {
         if (std::strstr(c.name, wanted) == nullptr)
             continue;
-        const auto load = measure(c.knobs, strum, c.signal);
+        const auto load = measure(c.knobs, strum, c.signal, c.other);
         std::printf("%-38s %8.1f%% %12.1f%%\n", c.name, load.average, load.worst);
         std::fflush(stdout);
         if (&c.signal == &strum)

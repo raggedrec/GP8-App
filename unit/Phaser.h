@@ -27,23 +27,11 @@ public:
     std::uint64_t unsolved() const noexcept { return signal.unsolved() + output.unsolved(); }
 
 private:
-    // A value worked out now and then, with a straight line in between.
-    struct Line {
-        double now = 0.0, goal = 0.0, step = 0.0;
-        void jump(double value) noexcept { now = goal = value, step = 0.0; }
-        void head(double value, double samples) noexcept {
-            now = goal;
-            goal = value;
-            step = (goal - now) / samples;
-        }
-        double next() noexcept { return now += step; }
-    };
-
     Circuit signal, output;
     int squeezed, squeezeParam, expandParam, stageParam, resonanceParam;
     KnobFilter rate, depth, resonance;
     PhaserSweep sweep;
-    NoiseLevel level;
+    NoiseLevel level{0.010, 0.100};  // 1 uF and 10 uF: C115 with C120, C114 with C119
     Line stage, cell;
     double samplesPerUpdate = 1.0;
     int interval = 1, untilLevel = 0;  // the level is measured about 48,000 times a second

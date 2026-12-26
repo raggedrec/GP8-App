@@ -1,0 +1,17 @@
+.param feedback=0.5 trim=7.2k
+VP p15 0 15
+VM m15 0 -15
+C211 in a 1u
+R437 a l 33k
+R436 p15 bias 120k
+R427 bias m15 100k
+R438 bias l 100k
+R443 bias 0 50k
+ROFF83 p15 l 1.875meg
+X83a l l2 amp gain={feedback} most=315u
+R584 l2 l3 15k
+RVR10 l3 0 {trim}
+Q54 p15 l2 e C2458
+R583 e m15 10k
+C295 e out 1u
+R590 out 0 1meg

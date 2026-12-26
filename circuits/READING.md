@@ -2,7 +2,8 @@
 
 Every part that comes from Roland's schematic, read twice, separately, from the
 [GP-8 Service Notes](https://www.synfo.nl/servicemanuals/Roland/GP-8_SERVICE_NOTES.pdf) (April 1987).
-Where the two readings differ, the scan decides and the difference is noted here. So far none differ.
+Where the two readings differ, the scan decides and the difference is noted here. So far none differ. Three values
+are misprints in the schematic, R437, R430 and C303: the reasons are in `docs/STAGE-3-CIRCUITS.md`.
 
 The circuit files in this folder are the only place these values are used, except for the resistors around the control
 pins, which are in `unit/Controls.cpp`. If you change one, change it there and in `tools/make_reference.py`, then run
@@ -472,6 +473,150 @@ pins, which are in `unit/Controls.cpp`. If you change one, change it there and i
 | Equalizer off, `R2` | R502 | 1M | 15 | 1M | 1M |
 | Equalizer off, `C2` | C230 | 1 µF | 15 | 1 µF | 1 µF |
 | Equalizer off, `R3` | R501 | 470K | 15 | 470K | 470K |
+| Return amp | R1 | 10K | 15 | 10K | 10K |
+| Return amp | C5 | 0.047 µF | 15 | 0.047 µF | 0.047 µF |
+| Return amp | R2 | 1M | 15 | 1M | 1M |
+| Return amp | R4 | 100K | 15 | 100K | 100K |
+| Return amp | C7 | 10 pF | 15 | 10 pF | 10 pF |
+| Return amp | R3 | 22K | 15 | 22K | 22K |
+| Return amp | C6 | 1 µF | 15 | 1 µF | 1 µF |
+| Delay, dry path | R380 | 220K | 15 | 220K | 220K |
+| Delay, dry path | C183 | 330 pF | 15 | 330 pF | 330 pF |
+| Delay, dry path | R381 | 100K | 15 | 100K | 100K |
+| Delay, dry path | R379 | 220K | 15 | 220K | 220K |
+| Delay, squeeze | C243 | 0.1 µF | 15 | 0.1 µF | 0.1 µF |
+| Delay, squeeze | R519 | 1M | 15 | 1M | 1M |
+| Delay, squeeze | R518 | 1M | 15 | 1M | 1M |
+| Delay, squeeze | C242 | 0.1 µF | 15 | 0.1 µF | 0.1 µF |
+| Delay, squeeze | R386 | 100K | 15 | 100K | 100K |
+| Delay, squeeze | R523 | 1M | 15 | 1M | 1M |
+| Delay, squeeze | C250 | 0.047 µF | 15 | 0.047 µF | 0.047 µF |
+| Delay, squeeze | R390 | 100K | 15 | 100K | 100K |
+| Delay, squeeze | R388 | 100K | 15 | 100K | 100K |
+| Delay, squeeze | R389 | 47K | 15 | 47K | 47K |
+| Delay, squeeze | R393 | 47K | 15 | 47K | 47K |
+| Delay, squeeze | C191 | 47 µF | 15 | 47 µF | 47 µF |
+| Delay, squeeze | C190 | 33 pF | 15 | 33 pF | 33 pF |
+| Delay, squeeze | C248 | 10 µF | 15 | 10 µF | 10 µF |
+| Delay, squeeze | R394 | 22K | 15 | 22K | 22K |
+| Delay, stretch | C246 | 10 µF | 15 | 10 µF | 10 µF |
+| Delay, stretch | R396 | 12K | 15 | 12K | 12K |
+| Delay, stretch | R525 | 100K | 15 | 100K | 100K |
+| Delay, stretch | R526 | 100K | 15 | 100K | 100K |
+| Delay, stretch | R528 | 12K | 15 | 12K | 12K |
+| Delay, stretch | R527 | 3.3K | 15 | 3.3K | 3.3K |
+| Delay, feedback | C255 | 1 µF | 15 | 1 µF | 1 µF |
+| Delay, feedback | R533 | 33K | 15 | 33K | 33K |
+| Delay, feedback | R541 | 120K | 15 | 120K | 120K |
+| Delay, feedback | R536 | 100K | 15 | 100K | 100K |
+| Delay, feedback | R534 | 100K | 15 | 100K | 100K |
+| Delay, feedback | R539 | 100K | 15 | 100K | 100K |
+| Delay, feedback | R517 | 15K | 15 | 15K | 15K |
+| Delay, feedback | R516 | 10K | 15 | 10K | 10K |
+| Delay, feedback | C244 | 1 µF | 15 | 1 µF | 1 µF |
+| Delay, feedback | R520 | 1M | 15 | 1M | 1M |
+| Delay, level | C254 | 1 µF | 15 | 1 µF | 1 µF |
+| Delay, level | R540 | 33K | 15 | 33K | 33K |
+| Delay, level | R524 | 33K | 15 | 33K | 33K |
+| Delay, level | C258 | 0.1 µF | 15 | 0.1 µF | 0.1 µF |
+| Delay, level | R544 | 1M | 15 | 1M | 1M |
+| Delay, level | R531 | 220K | 15 | 220K | 220K |
+| Delay, mixer | C249 | 1 µF | 15 | 1 µF | 1 µF |
+| Delay, mixer | R522 | 220K | 15 | 220K | 220K |
+| Delay, mixer | R529 | 220K | 15 | 220K | 220K |
+| Chorus, buffer | C197 | 1 µF | 15 | 1 µF | 1 µF |
+| Chorus, buffer | R412 | 220K | 15 | 220K | 220K |
+| Chorus, buffer | R568 | 220K | 15 | 220K | 220K |
+| Chorus, stretch | C306 | 10 µF | 15 | 10 µF | 10 µF |
+| Chorus, stretch | R593 | 12K | 15 | 12K | 12K |
+| Chorus, stretch | R469 | 100K | 15 | 100K | 100K |
+| Chorus, stretch | C216 | 100 pF | 15 | 100 pF | 100 pF |
+| Chorus, stretch | R463 | 100K | 15 | 100K | 100K |
+| Chorus, stretch | R462 | 12K | 15 | 12K | 12K |
+| Chorus, stretch | R461 | 3.3K | 15 | 3.3K | 3.3K |
+| Chorus, feedback | C211 | 1 µF | 15 | 1 µF | 1 µF |
+| Chorus, feedback | R437 | 33K | 15 | 3.3K | 3.3K |
+| Chorus, feedback | R436 | 120K | 15 | 120K | 120K |
+| Chorus, feedback | R427 | 100K | 15 | 100K | 100K |
+| Chorus, feedback | R438 | 100K | 15 | 100K | 100K |
+| Chorus, feedback | R443 | 100K | 15 | 100K | 100K |
+| Chorus, feedback | R584 | 15K | 15 | 15K | 15K |
+| Chorus, feedback | R583 | 10K | 15 | 10K | 10K |
+| Chorus, feedback | C295 | 1 µF | 15 | 1 µF | 1 µF |
+| Chorus, feedback | R590 | 1M | 15 | 1M | 1M |
+| Chorus, level | C210 | 1 µF | 15 | 1 µF | 1 µF |
+| Chorus, level | R444 | 33K | 15 | 33K | 33K |
+| Chorus, level | R445 | 33K | 15 | 33K | 33K |
+| Chorus, level | C200 | 0.1 µF | 15 | 0.1 µF | 0.1 µF |
+| Chorus, level | R418 | 1M | 15 | 1M | 1M |
+| Chorus, level | R420 | 220K | 15 | 220K | 220K |
+| Chorus, mixer | C201 | 0.1 µF | 15 | 0.1 µF | 0.1 µF |
+| Chorus, mixer | R415 | 220K | 15 | 220K | 220K |
+| Chorus, mixer | R414 | 220K | 15 | 220K | 220K |
+| Chorus, mixer | R413 | 100K | 15 | 100K | 100K |
+| Chorus, mixer | C198 | 330 pF | 15 | 330 pF | 330 pF |
+| Master volume | C196 | 1 µF | 15 | 1 µF | 1 µF |
+| Master volume | R410 | 10K | 15 | 10K | 10K |
+| Master volume | R38 | 22K | 15 | 22K | 22K |
+| Master volume | R36 | 5.6K | 15 | 5.6K | 5.6K |
+| OUTPUT | R37 | 1K | 15 and 14 | 1K | 1K |
+| OUTPUT | C32 | 10 µF | 15 and 14 | 10 µF | 10 µF |
+| OUTPUT | C31 | 10 µF | 15 and 14 | 10 µF | 10 µF |
+| OUTPUT | R46 | 100K | 15 and 14 | 100K | 100K |
+| LINE OUT | C19 | 0.0015 µF | 15 and 14 | 0.0015 µF | 0.0015 µF |
+| LINE OUT | R18 | 27K | 15 and 14 | 27K | 27K |
+| LINE OUT | R19 | 27K | 15 and 14 | 27K | 27K |
+| LINE OUT | R17 | 5.6K | 15 and 14 | 5.6K | 5.6K |
+| LINE OUT | C20 | 0.068 µF | 15 and 14 | 0.068 µF | 0.068 µF |
+| LINE OUT | R11 | 47K | 15 and 14 | 47K | 47K |
+| LINE OUT | C12 | 0.001 µF | 15 and 14 | 0.001 µF | 0.001 µF |
+| LINE OUT | R8 | 22K | 15 and 14 | 22K | 22K |
+| LINE OUT | C11 | 0.1 µF | 15 and 14 | 0.1 µF | 0.1 µF |
+| LINE OUT | R7 | 22K | 15 and 14 | 22K | 22K |
+| LINE OUT | C10 | 0.0047 µF | 15 and 14 | 0.0047 µF | 0.0047 µF |
+| LINE OUT | R16 | 1K | 15 and 14 | 1K | 1K |
+| LINE OUT | C21 | 10 µF | 15 and 14 | 10 µF | 10 µF |
+| LINE OUT | C24 | 10 µF | 15 and 14 | 10 µF | 10 µF |
+| LINE OUT | R15 | 100K | 15 and 14 | 100K | 100K |
+| Delay, input filter | R382 | 10K | 15 | 10K | 10K |
+| Delay, input filter | C184 | 0.0022 µF | 15 | 0.0022 µF | 0.0022 µF |
+| Delay, input filter | R383 | 10K | 15 | 10K | 10K |
+| Delay, input filter | C185 | 0.0012 µF | 15 | 0.0012 µF | 0.0012 µF |
+| Delay, input filter | R384 | 10K | 15 | 10K | 10K |
+| Delay, input filter | R503 | 10K | 15 | 10K | 10K |
+| Delay, input filter | C238 | 0.0033 µF | 15 | 0.0033 µF | 0.0033 µF |
+| Delay, input filter | R504 | 10K | 15 | 10K | 10K |
+| Delay, input filter | C232 | 220 pF | 15 | 220 pF | 220 pF |
+| Delay, input filter | R512 | 10K | 15 | 10K | 10K |
+| Delay, input filter | R513 | 10K | 15 | 10K | 10K |
+| Delay, input filter | C239 | 0.0082 µF | 15 | 0.0082 µF | 0.0082 µF |
+| Delay, input filter | R514 | 10K | 15 | 10K | 10K |
+| Delay, input filter | C240 | 100 pF | 15 | 100 pF | 100 pF |
+| Delay, input filter | R515 | 10K | 15 | 10K | 10K |
+| Delay, output filter | C237 | 1 µF | 15 | 1 µF | 1 µF |
+| Delay, output filter | R511 | 330K | 15 | 330K | 330K |
+| Delay, output filter | R510 | 10K | 15 | 10K | 10K |
+| Delay, output filter | C236 | 0.0018 µF | 15 | 0.0018 µF | 0.0018 µF |
+| Delay, output filter | R509 | 10K | 15 | 10K | 10K |
+| Delay, output filter | C235 | 0.001 µF | 15 | 0.001 µF | 0.001 µF |
+| Delay, output filter | R508 | 10K | 15 | 10K | 10K |
+| Delay, output filter | R507 | 10K | 15 | 10K | 10K |
+| Delay, output filter | C234 | 0.0047 µF | 15 | 0.0047 µF | 0.0047 µF |
+| Delay, output filter | R506 | 10K | 15 | 10K | 10K |
+| Delay, output filter | C233 | 150 pF | 15 | 150 pF | 150 pF |
+| Delay, output filter | R505 | 10K | 15 | 10K | 10K |
+| Chorus, output filter | C311 | 1 µF | 15 | 1 µF | 1 µF |
+| Chorus, output filter | R600 | 330K | 15 | 330K | 330K |
+| Chorus, output filter | R599 | 10K | 15 | 10K | 10K |
+| Chorus, output filter | C310 | 0.0018 µF | 15 | 0.0018 µF | 0.0018 µF |
+| Chorus, output filter | R598 | 10K | 15 | 10K | 10K |
+| Chorus, output filter | C309 | 0.001 µF | 15 | 0.001 µF | 0.001 µF |
+| Chorus, output filter | R597 | 10K | 15 | 10K | 10K |
+| Chorus, output filter | R596 | 10K | 15 | 10K | 10K |
+| Chorus, output filter | C308 | 0.0047 µF | 15 | 0.0047 µF | 0.0047 µF |
+| Chorus, output filter | R595 | 10K | 15 | 10K | 10K |
+| Chorus, output filter | C307 | 150 pF | 15 | 150 pF | 150 pF |
+| Chorus, output filter | R594 | 10K | 15 | 10K | 10K |
 
 `filter_input.cir` and `filter.cir` are one circuit on the board, cut at the output of op-amp 45b, which nothing after it
 can move. The level detector starts there too, and it has to run while the filter is off.
@@ -481,6 +626,11 @@ C149, R307, R299, R305, R306, C145, C88, R154 and R155 are shared by both overdr
 `bypass.cir` is the wiring the sound still passes through while an effect is off. It is the same six times over, except that the
 overdrive's last resistor is 1M, so the overdrive has `bypass_overdrive.cir`. The last parts of each are also at the end
 of the effect's own circuit.
+
+`converter_squeeze.cir` has the delay's parts. The chorus has the same values under other names: C296, R589, R587, C297,
+R574, R591, C298, R578, R572, R570, R571, C283, D56, D57, C286, C290 and R579. In the same way
+`tools/converter_input.cir` stands for both input filters. `chorus_stretch.cir`, `chorus_level.cir`, `chorus_mix.cir`, `master.cir`,
+`output.cir` and `line_out.cir` have the left side's parts, and the right side's are the same.
 
 ## Entries that are not parts read from the schematic
 
@@ -526,6 +676,20 @@ of the effect's own circuit.
 | `X72` | One half of IC72, M5241L: RESONANCE | As `X1` below |
 | `Q39` | 2SC3378GR, as `C2458` | The same gain grade |
 | `tools/phaser_level.cir`, `tools/phaser_sweep.cir` | The NE572's rectifier, and IC75 with IC76. The app works these out in `unit/PhaserSweep.cpp`. `make_reference.py` uses these files to check it | |
+| `X1a` to `X3a`, `X77a`, `X77b`, `X79a`, `X79b`, `X81a`, `X84b`, `X92a` | Op-amps of the return amp, delay, chorus and outputs, µPC4570HA | As `X4b` |
+| `X78a`, `X78b`, `X85` | The gain cells of IC78, IC93 and IC85, NE572 | As `X58a` above |
+| `R394`, `R396`, `R593` in the circuits | 6.8K inside the chip added: 28.8K and 18.8K | Signetics' data sheet |
+| `R388` in `converter_squeeze.cir` | R388 100K from trimmer VR8 (47K with R391 100K to +15 V), as one resistor of 120.4K to 2.5 V: the trimmer where the converter clips evenly | Service notes, page 9 |
+| `D45`, `D46`, `RD45` | A pair of RD4.3JB2 zeners | As `D20` above |
+| `VB`, `VE`, `VW` | What comes from the circuit before, as a second input | |
+| `RQ46`, `RQ47`, `RQ48`, `RQ49` | JFET switches while they are on, 60 ohm. The app fades the sound that goes through them | As `RQ26` above |
+| `X91a`, `X91b`, `X83a`, `X83b` | The halves of IC91 and IC83, M5241L. The right side's is in IC82. See `delayGains` and `chorusGains` in `unit/Controls.cpp` | As `X1` below |
+| `R443` of 50K in `chorus_feedback.cir`, `R438` of 50K in `chorus_level.cir`; `R539`, `R534` in the delay's | The resistors of the other chips on the bias point that all share. They end in a chip input, which sits at 0 V | |
+| `RVR10` | Trimmer VR10 at 7.2K of its 22K, just before the chorus howls. See `unit/UnitSettings.h` | Service notes, page 9 |
+| `Q45`, `Q54`, and `Q40` to `Q60` in `tools/` | 2SC3378GR as `C2458`, and 2SA1335GR | As `Q39` above |
+| `X80` | IC80, M5207L, with an overload at 1.15 mA. See `masterGain` in `unit/Controls.cpp` | Mitsubishi datasheet |
+| `tools/converter_input.cir`, `tools/delay_output.cir`, `tools/chorus_output.cir` | The filters next to the converters. The app solves them ahead of time in `unit/ExactFilter.cpp`, and a test compares the two | |
+| `tools/converter_level.cir` | The level detectors of IC78, IC93 and IC85. The app works them out in `unit/PhaserSweep.cpp` | Signetics' data sheet |
 | `X86a` to `X90a` in the equalizer | Op-amps IC86, IC87 and IC90, µPC4570HA | As `X4b` |
 | `X88a`, `X88b`, `X89a`, `X89b` | MID, HI, LO and OUT LEVEL: the halves of IC88 and IC89, M5241L. See `equalizerGains` in `unit/Controls.cpp`. They overload at 380 µA, as pin 5 has 1K | As `X1` below |
 | `RQ62` | JFET switch Q62 while it is on, 60 ohm | As `RQ26` above |

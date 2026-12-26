@@ -1,0 +1,5 @@
+R380 in n 220k
+C183 in a 330p
+R381 a n 100k
+X77a 0 n out opamp
+R379 out n 220k

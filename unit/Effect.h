@@ -36,6 +36,18 @@ private:
     double position = 0.0, target = 0.0, step = 1.0;
 };
 
+// A value worked out now and then, with a straight line in between.
+struct Line {
+    double now = 0.0, goal = 0.0, step = 0.0;
+    void jump(double value) noexcept { now = goal = value, step = 0.0; }
+    void head(double value, double samples) noexcept {
+        now = goal;
+        goal = value;
+        step = (goal - now) / samples;
+    }
+    double next() noexcept { return now += step; }
+};
+
 // One circuit file. It can sleep while nobody hears it, and starts from its settled state when it is needed again.
 class Circuit {
 public:

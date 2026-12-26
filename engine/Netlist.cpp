@@ -68,7 +68,7 @@ void forEachLine(std::string_view text, Use&& use) {
 class Reader {
 public:
     void readModels(std::string_view text) {
-        bool inSubcircuit = false;  // the engine has its own M5241L, so the ngspice one is skipped
+        bool inSubcircuit = false;  // ngspice only: the engine solves these parts itself
         forEachLine(text, [&](int line, const std::vector<std::string>& w) {
             const auto first = lower(w[0]);
             if (first == ".subckt") {

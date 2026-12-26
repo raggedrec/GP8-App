@@ -1,6 +1,6 @@
 # Digital GP-8: design
 
-Status: approved by the owner on 2026-12-24. Stage 1 is next.
+Status: approved by the owner on 2026-12-24. Stages 1 to 4 are built. What stage 4 settled is in `docs/STAGE-4-DECISIONS.md`.
 
 Each decision is marked **[asked]** (the owner said it) or **[my call]** (proposed here, open to correction).
 
@@ -66,15 +66,16 @@ From the manual, pages 8 to 13 and 24 to 27, and the diagram printed on the lid.
 | Value | VALUE while in Edit. Both decimal points light and the value flashes | The dial changes the value and you hear it live. On EFFECT ON/OFF, 1–8 toggle effects. On NAME EDIT, the dial picks a letter and 7/8 move the cursor. EDIT keeps the change, ESCAPE restores the old value |
 | Save | WRITE from Edit | Shows `WRITING....` and stores the patch in its slot |
 | Copy | COPY, choose a destination, WRITE | Shows `DESTINATION GP-A BK-1 NB-1`, then `COPYING....` |
-| MIDI | MIDI, then VALUE, dial, and MIDI to keep | Sets MIDI CHANNEL (1–16) and OMNI ON/OFF. The rack's BULK DUMP page is left out |
+| MIDI | MIDI, then VALUE, dial, and MIDI to keep | Sets MIDI CHANNEL (1–16) and OMNI ON/OFF. Two pages are added, EXPRESSION PEDAL and MUTE PEDAL: in Value, moving a pedal assigns it. The rack's BULK DUMP page is left out |
 
 - ESCAPE from Edit drops unsaved changes and reloads the patch. Choosing another patch also drops them, as on the rack.
 - GROUP and BANK changes load the new patch at once and keep the current number. The manual does not say when the rack switches. **[my call]**
 - In a plugin, the project reopens with exactly the sound it was saved with, including edits not stored to a slot. **[my call]**
+- Touching a control in the drawer opens its page in Edit, so WRITE stores it and ESCAPE drops it. **[my call]**
 
 ### Foot control
 
-Follows the manual's MIDI chart: Program Change 0–127 selects a patch, controller 16 is the expression pedal, controller 80 is the mute pedal. Each patch chooses which one of the 27 controls the pedal moves, or none. The app also lets you assign any other pedal by moving it. **[my call]**
+Follows the manual's MIDI chart: Program Change 0–127 selects a patch, controller 16 is the expression pedal, controller 80 is the mute pedal. Each patch chooses which one of the 27 controls the pedal moves, or none. The app also lets you assign any other pedal by moving it. **[my call]** Pedals reach the app and the VST3. Logic most likely keeps them from an AU of this kind, and the kind stays, because older songs would not find the plugin otherwise.
 
 ## What you hear
 
@@ -129,12 +130,16 @@ The number is the one the rack uses for pedal assignment. "Voltage" is what the 
 
 - **The six analog effects, the input amp, the master volume and the Line Out filter** are simulated from the schematics on service notes pages 12 and 15: every resistor, capacitor, diode and transistor in the signal path, and the control circuits that move them. Purely linear sections may be solved ahead of time as long as the result is the same.
 - **Overdrive is two circuits.** TURBO switches between them; it is not a gain boost.
-- **Delay and chorus [my call]:** the analog filters and companders around the digital chips are simulated from the schematic too. The chips' insides are not published, so they are rebuilt from the published figures: 12-bit conversion for both, a 50 kHz sample rate for chorus.
+- **Delay and chorus [my call]:** the analog filters and companders around the digital chips are simulated from the schematic too. The chips' insides are not published, so they are rebuilt from the published figures: 12-bit conversion for both, a 50 kHz sample rate for chorus. The 12 transistor followers in the filters next to the converters are treated as perfect ones, at most 0.2 dB off. Accepted by the owner with the stage 3 plan.
 - **Effect switching** is free of clicks.
 
 ### A known error in Roland's schematic
 
 The schematic labels VR2 "Turbo Off gain" and VR4 "Turbo On gain". The adjustment page says the opposite. The circuit settles it in favour of the adjustment page: with TURBO at 5 V, IC66a goes low and IC66b goes high, which turns on Q19 and selects the two-stage path whose gain VR2 sets. **Two-stage path = Turbo ON. Single-stage path with the zener diodes = Turbo OFF.**
+
+### Three misprints in the chorus
+
+R437 is 33K, not 3.3K. R430 is 82K, not 22K. C303 is 6.8u, not 6.3u. With the printed values, the chorus's feedback would run away at every setting and its left side would never be heard. The sums are in `docs/STAGE-3-CIRCUITS.md`.
 
 ### A known error in Roland's voltage table
 
@@ -177,9 +182,9 @@ All of these sit in one settings file, so recordings from a real unit could corr
 | Unknown | What we do |
 |---|---|
 | DRIVE between 0 and 100. A light-controlled resistor (P1501) sets it, and no response curve has been found | Fix 100 with Roland's test levels. Use a typical curve for that kind of part below it |
-| Chorus RATE, DEPTH and PRE DELAY in real units | Estimate from Boss choruses of the period and public demos, then tune by ear |
-| Delay sample rate | Pick one that meets the published 12 kHz response |
-| Gain-control chips | M5241L: settled from Mitsubishi's datasheet. M5207L and µPC1252H2: datasheets if found, otherwise standard behaviour for that type of chip |
+| Chorus RATE, DEPTH and PRE DELAY in real units | The ends of RATE (0.1 to 14 Hz) and PRE DELAY (0.5 to 35 ms) are Roland's for the RCE-10, which has the same chip. What lies between, and DEPTH, are guesses to tune by ear |
+| Delay sample rate | 31,250 Hz, from the schematic: 2 MHz / 64 fills its memory in 1.05 seconds |
+| Gain-control chips | M5241L, M5207L and µPC1252H2: settled in stages 1 and 2 |
 | Capacitance of the overdrive's zener diodes | 150 pF, typical for the type. NEC does not publish it. It only affects quiet notes above about 6 kHz |
 | Hiss | Not simulated |
 | Variation between individual transistors | Mid-range values, adjusted as Roland's page 9 does |
@@ -206,7 +211,7 @@ AI capture was ruled out because it needs a real unit.
 
 - **Formats:** Mac (app, AU, VST3) and Windows (app, VST3), built from one project so the app and the plugin always sound the same. **[my call]**
 - **Toolkit:** C++ with JUCE 9. Its licence is free for closed-source products up to $20,000 yearly revenue; the alternative is open-sourcing under AGPLv3. **[my call]**
-- **Playability targets [my call]:** all eight effects on at 48 kHz with a 128-sample buffer uses under 25% of one core on a current laptop, and adds under 3 ms of delay. If it misses, tune the most expensive circuit first. Do not swap in a simplified effect without asking the owner.
+- **Playability targets [my call]:** all eight effects on at 48 kHz with a 128-sample buffer uses under 25% of one core on a current laptop, and adds under 3 ms of delay. Stage 3 misses it: about 37% on average, 45% at the slowest moment. If it misses, tune the most expensive circuit first. Do not swap in a simplified effect without asking the owner.
 - **Safety:** the app starts muted so an open microphone and speakers cannot howl. Output is limited to a safe ceiling. **[my call]**
 - **Roland's documents** are linked, not stored in this repository, because they are copyrighted.
 - **Building:** Mac and Windows versions are built on GitHub's machines, since the development environment is Linux. Before public release, a Mac version needs a paid Apple developer account, or users will see security warnings.

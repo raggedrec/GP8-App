@@ -157,9 +157,76 @@ def equalizer(hi, mid, lo, out_level):
     return [Circuit("equalizer.cir", dict(zip(("hi", "mid", "lo"), gains))), Circuit("equalizer_level.cir", {"level": gains[3]})]
 
 
+def plain_pin(knob, lines=1):
+    """A control line with 47K and 4.7K at its end. Two chips on one line load it twice, so each sees twice the ohms."""
+    volts, ohms = joined((5 * knob / 100, 47e3 + 4.7e3), (0, 4.7e3))
+    return volts, lines * ohms
+
+
+CHORUS_TRIM_OHMS = 7.2e3    # trimmer VR10
+
+
+DELAY_HZ, CHORUS_HZ = 31250, 50000      # how often the two digital chips read the sound
+
+
+def hold_loss(hz, rate):
+    """A converter's output stands still between two readings, which makes a note quieter the higher it is."""
+    x = math.pi * hz / rate
+    return math.sin(x) / x
+
+
+def converter(out_filter, stretch_circuit, hz, rate, loop):
+    """From DRY to WET: filter, squeeze, the converter, filter, stretch. The sound comes out at once. The converter has no
+    steps, but it stops at 0 and 5 V, and "hz" loses what the real one's stairs would lose. The stretch loses it twice.
+    What the feedback sends back is not joined: with no time in between, the circuit would feed itself. With "loop", the
+    note comes in where the feedback does, so that [feedback.out] is the note after one time round."""
+    limited = "min(5,max(0,[squeeze.out]))"
+    return {
+        "filter": Side("../tools/converter_input.cir", {}, "0" if loop else "[in]"),
+        "squeeze": Side("converter_squeeze.cir", {"squeeze": "[inlevel.out]/0.7", "back": "[in]" if loop else 0.0}, "[filter.out]"),
+        "inlevel": Side("../tools/converter_level.cir", {}, "[squeeze.out]"),
+        "smooth": Side(out_filter, {}, f"2.5+{hold_loss(hz, rate)}*({limited}-2.5)"),
+        "stretch": Side(stretch_circuit, {"stretch": "[outlevel.out]/0.7"}, "[smooth.out]"),
+        "outlevel": Side("../tools/converter_level.cir", {}, "[smooth.out]")}
+
+
+def delay(level, feedback=0, hz=1000, loop=False):
+    """From the return amp to the delay's output. [level.out] is the echo."""
+    back, echo = tone_chip_gains([plain_pin(feedback), plain_pin(level)], 82e3, 1.5e3)
+    sides = converter("../tools/delay_output.cir", "delay_stretch.cir", hz, DELAY_HZ, loop)
+    sides["level"] = Side("delay_level.cir", {"level": echo}, "[stretch.out]")
+    if loop:
+        sides["feedback"] = Side("delay_feedback.cir", {"feedback": back}, "[stretch.out]")
+    return [Circuit("delay_boost.cir"), Circuit("delay_mix.cir", {"echo": "[level.out]"}, sides)]
+
+
+def chorus(level, side="left", feedback=0, hz=1000, loop=False):
+    """From the delay's output to one side of the chorus, standing still. [level.out] is the sound that was in the chip."""
+    back, left = tone_chip_gains([plain_pin(feedback), plain_pin(level, 2)], 82e3, 1.5e3)
+    right, _ = tone_chip_gains([plain_pin(level, 2), (0, 1)], 82e3, 1.5e3)
+    sides = converter("../tools/chorus_output.cir", "chorus_stretch.cir", hz, CHORUS_HZ, loop)
+    sides["level"] = Side("chorus_level.cir", {"level": left if side == "left" else right}, "[stretch.out]")
+    if loop:
+        sides["feedback"] = Side("chorus_feedback.cir", {"feedback": back, "trim": CHORUS_TRIM_OHMS}, "[stretch.out]")
+    return [Circuit("chorus_buffer.cir"), Circuit("chorus_mix.cir", {"wet": "[level.out]"}, sides)]
+
+
+def outputs(socket, master):
+    """From the guitar to a socket, with every effect off."""
+    volts = joined((5 * master / 100, 47e3 + 4.7e3), (0, 12e3))[0] - 0.04
+    volume = -0.5 * (max(0, volts) + 0.005 * math.log(1 + math.exp(-abs(volts) / 0.005))) / 0.96
+    return chain() + [Circuit("return.cir"), Circuit("delay_boost.cir"), Circuit("delay_mix.cir", {"echo": 0.0}),
+                      Circuit("chorus_buffer.cir"), Circuit("chorus_mix.cir", {"wet": 0.0}),
+                      Circuit("master.cir", {"volume": volume}),
+                      Circuit("output.cir" if socket == "NORMAL" else "line_out.cir")]
+
+
 # From knobs to circuits, in the rack's order.
 EFFECTS = {"filter": filter_circuit, "compressor": compressor, "overdrive": overdrive, "distortion": distortion, "phaser": phaser,
            "equalizer": equalizer}
+
+
+AFTER_SEND = {"delay": delay, "chorus": chorus, "outputs": outputs}
 
 
 def chain(**on):
@@ -171,6 +238,12 @@ def chain(**on):
         else:
             out.append(Circuit("bypass_overdrive.cir" if effect == "overdrive" else "bypass.cir"))
     return out + [Circuit("send.cir")]
+
+
+def circuits_of(effect, knobs, hz):
+    if effect in EFFECTS:
+        return chain(**{effect: knobs})
+    return outputs(**knobs) if effect == "outputs" else AFTER_SEND[effect](**knobs, hz=hz)
 
 
 NODE_COUNT = {"B": 2, "V": 2, "R": 2, "C": 2, "J": 3, "Q": 3, "D": 2, "E": 4}
@@ -192,7 +265,9 @@ def place(filename, prefix, node_in, node_out, settings):
             count = NODE_COUNT[words[0][0].upper()]
         names = {"0": "0", "in": node_in, "out": node_out}
         nodes = [names.get(n, prefix + n) for n in words[1:1 + count]]
-        if words[0][0] == "B":  # a formula, which names nodes too
+        if words[0][0] == "V" and any("{" + setting + "}" in line for setting in formulas):
+            words[0], words[3] = "B" + words[0], "V=" + words[3]  # a supply that follows a formula
+        elif words[0][0] == "B":  # a formula, which names nodes too
             words = re.sub(r"V\(([\w,]+)\)", lambda m: "V(" + ",".join(names.get(n, prefix + n) for n in m[1].split(",")) +
                            ")", line).split()
         name = prefix + words[0]
@@ -227,7 +302,8 @@ def place_all(circuits, source):
         deck += place(circuit.file, f"c{i}_", node(i, "in"), node(i, "out"), settings)
         for name, side in circuit.sides.items():
             deck += f"Bside{i}{name} {node(i, name + '.in')} 0 V={fill(side.volts)}\n"
-            deck += place(side.file, f"c{i}{name}_", node(i, name + ".in"), node(i, name + ".out"), side.settings)
+            deck += place(side.file, f"c{i}{name}_", node(i, name + ".in"), node(i, name + ".out"),
+                          {name: fill(value) for name, value in side.settings.items()})
         deck += f"Ebuf{i} n{i + 1} 0 o{i} 0 1\n"
     if "{" in deck:
         sys.exit("a circuit setting was left empty")
@@ -253,13 +329,13 @@ def ngspice(deck, commands, saved):
     return [[float(x) for x in column] for column in zip(*rows)] or [[]] * (1 + len(saved))
 
 
-def run(circuits, source, step, stop, start):
-    """The times and output voltages ngspice solved."""
-    times, volts = ngspice(place_all(circuits, source), f"tran {step:g} {stop:g} {start:g} {step:g}",
-                           [f"v(o{len(circuits) - 1})"])
+def run(circuits, source, step, stop, start, at=("out",)):
+    """The times ngspice solved, and the voltages at each of these nodes of the last circuit."""
+    times, *volts = ngspice(place_all(circuits, source), f"tran {step:g} {stop:g} {start:g} {step:g}",
+                            [f"v({node(len(circuits) - 1, name)})" for name in at])
     if not times or times[-1] < stop * 0.999:
         raise NgspiceFailed(f"ngspice stopped early for {circuits}, {source}")
-    return times, volts
+    return times, *volts
 
 
 def response(circuit, top, bottom):
@@ -277,15 +353,16 @@ def average(times, values):
     return total / (times[-1] - times[0])
 
 
-def sine(circuits, hz, peak, settle=0.2):
+def sine(circuits, hz, peak, settle=0.2, at=("out",)):
     # Coarser steps than this put noise on the quiet harmonics, 50 to 60 dB below the note.
     # The top note has no harmonics below 20 kHz to protect.
     step = 1 / hz / 100 if 2 * hz > 20000 else max(LEAST_STEP, min(MOST_STEP, 1 / hz / 667))
-    for delay in ("", " 1u"):  # now and then ngspice trips over the very first step, but not a microsecond later
+    waits = ["", " 1u", " 3.7u", " 13u", " 41u"]
+    for wait in waits:  # now and then ngspice trips over the very first step, but not a few microseconds later
         try:
-            return run(circuits, f"SIN(0 {peak:g} {hz:g}{delay})", step, settle + CYCLES / hz, settle)
+            return run(circuits, f"SIN(0 {peak:g} {hz:g}{wait})", step, settle + CYCLES / hz, settle, at)
         except NgspiceFailed:
-            if delay:
+            if wait == waits[-1]:
                 raise
 
 
@@ -297,18 +374,20 @@ def square(circuits, hz, peak, settle=0.2):
 
 
 def level_dbm(circuits, hz=1000, peak=TEST_PEAK):
-    times, volts = sine(circuits, hz, peak)
+    return 20 * math.log10(rms(*sine(circuits, hz, peak)) / DBM_VOLTS)
+
+
+def rms(times, volts):
     middle = average(times, volts)
-    rms = math.sqrt(average(times, [(v - middle) ** 2 for v in volts]))
-    return 20 * math.log10(rms / DBM_VOLTS)
+    return math.sqrt(average(times, [(v - middle) ** 2 for v in volts]))
 
 
-def harmonics(circuits, hz, peak, settle=0.2):
-    """The first five, in dB from 1 V peak. "nan" above 20 kHz."""
-    times, volts = sine(circuits, hz, peak, settle)
+def harmonics(circuits, hz, peak, settle=0.2, at="out", most_hz=20000):
+    """The first five, in dB from 1 V peak. "nan" above 20 kHz, or whatever is the most."""
+    times, volts = sine(circuits, hz, peak, settle, (at,))
     out = []
     for n in range(1, 6):
-        if n * hz > 20000:
+        if n * hz > most_hz:
             out.append("nan")
             continue
         spin = [v * cmath.exp(-2j * math.pi * n * hz * t) for t, v in zip(times, volts)]
@@ -498,6 +577,67 @@ def equalizer_flat(out_level, want):
     return check
 
 
+def loudness(circuits, top, bottom, hz, peak=0.3, settle=0.2):
+    """How loud a note is at one node of the last circuit against another, in dB."""
+    times, a, b = sine(circuits, hz, peak, settle, (top, bottom))
+    return 20 * math.log10(rms(times, a) / rms(times, b))
+
+
+def wet_response(effect, highest):
+    """Roland: +0 and -3 dB from 40 Hz to 12 kHz for the delay, and to 15 kHz for the chorus."""
+    def check():
+        middle, *found = (loudness(AFTER_SEND[effect](level=100, hz=hz), "level.out", "in", hz)
+                          for hz in (1000, 40, 100, 6000, highest))
+        found = [level - middle for level in found]
+        return (f"{effect.capitalize()}, wet sound at 40, 100, 6000 and {highest} Hz", ", ".join(f"{x:+.1f}" for x in found) +
+                " dB from 1 kHz, want between +1 and -3", all(-3 <= x <= 1 for x in found))
+    return check
+
+
+def wet_level(name, want, circuits):
+    def check():
+        found = loudness(circuits, "level.out", "in", 1000)
+        return f"{name}, against the direct sound", f"{found:+.2f} dB, want {want:+.1f} +/- 0.3", abs(found - want) <= 0.3
+    return check
+
+
+def converter_clips(name, circuits):
+    """Service notes page 9: +6 dBm at RETURN clips evenly at both ends of the converter."""
+    def check():
+        _, volts = sine(circuits, 1000, 12.15, at=("squeeze.out",))
+        top, bottom = max(volts), min(volts)
+        return (f"{name}'s converter, +6 dBm at RETURN", f"{bottom:.2f} to {top:.2f} V, want the middle at 2.50 +/- 0.05 and "
+                "both ends beyond 0 to 5", abs((top + bottom) / 2 - 2.5) <= 0.05 and top > 5 and bottom < 0)
+    return check
+
+
+def delay_repeat(feedback, want):
+    def check():
+        found = loudness(delay(100, feedback, loop=True)[1:], "feedback.out", "in", 1000)
+        return f"Delay at F.BACK {feedback}, each repeat", f"{found:+.1f} dB, want {want:+.1f} +/- 0.5", abs(found - want) <= 0.5
+    return check
+
+
+def chorus_howl():
+    """Service notes page 9: at F.BACK 100, trimmer VR10 sits just before the point where it howls."""
+    notes = (300, 700, 1000, 2000, 4000)
+    found = {hz: loudness(chorus(100, "left", 100, hz, loop=True)[1:], "feedback.out", "in", hz) for hz in notes}
+    loudest = max(found, key=found.get)
+    return ("Chorus at F.BACK 100, once round", f"{found[loudest]:+.2f} dB at most, at {loudest} Hz, want -0.2 +/- 0.1",
+            abs(found[loudest] + 0.2) <= 0.1)
+
+
+LINE_OUT_DB = {40: 3.9, 300: -2.0, 1000: 1.0, 3000: 8.1, 10000: 5.4}  # by hand, from its parts
+
+
+def line_out_response():
+    line, plain = (dict(response(Circuit(file), "out", "in")) for file in ("line_out.cir", "output.cir"))
+    found = {want: next(line[hz] - plain[hz] for hz in line if hz >= want * 0.999) for want in LINE_OUT_DB}
+    return ("LINE OUT against OUTPUT", ", ".join(f"{hz} Hz {db:+.1f}" for hz, db in found.items()) + " dB, want " +
+            ", ".join(f"{x:+.1f}" for x in LINE_OUT_DB.values()) + " +/- 0.3",
+            all(abs(db - LINE_OUT_DB[hz]) <= 0.3 for hz, db in found.items()))
+
+
 CHECKS = {
     "filter": [
         filter_rectifier,
@@ -522,6 +662,13 @@ CHECKS = {
                    distortion_offset],
     "equalizer": [equalizer_band("hi", 10000), equalizer_band("mid", 1000), equalizer_band("lo", 50),
                   equalizer_flat(100, -4.5), equalizer_flat(70, -7.9)],
+    "delay": [wet_response("delay", 12000), wet_level("Delay at E.LEVEL 100", 1.6, delay(100)),
+              converter_clips("Delay", delay(100)), delay_repeat(50, -17.9), delay_repeat(60, -10.0), delay_repeat(100, -3.8)],
+    "chorus": [wet_response("chorus", 15000), wet_level("Chorus at E.LEVEL 70, left", -0.9, chorus(70, "left")),
+               wet_level("Chorus at E.LEVEL 70, right", -0.9, chorus(70, "right")), converter_clips("Chorus", chorus(100)),
+               chorus_howl],
+    "outputs": [level_check("All off, MASTER VOLUME 70, -20 dBm", -20, 0.5, outputs("NORMAL", 70), peak=100 * TEST_PEAK),
+                line_out_response],
 }
 
 # --- Each effect's table: its settings by name, and the notes to play at each
@@ -533,9 +680,11 @@ class Rows(NamedTuple):
     notes: list                 # (frequency, peak volts)
     settle: float = 0.2         # seconds before measuring
     twice: bool = False         # play the loudest note again, and leave out every overtone that is not the same
+    at: str = "out"             # the node of the last circuit
 
 
 ALL_NOTES = [(hz, peak) for hz in FREQUENCIES for peak in INPUTS]
+WET_NOTES = [(hz, peak) for hz in (40, 100, 300, 1000, 3000, 6000, 12000) for peak in (0.05, 0.5, 3)]
 PHASER_NOTES = [round(40 * 300 ** (i / 29) / 2) * 2 for i in range(30)]
 STEADY_NOTE = [(200, peak) for peak in INPUTS]
 REFERENCES = {
@@ -559,6 +708,13 @@ REFERENCES = {
         [Rows(f"{name.upper()} {k}", {"hi": 0, "mid": 0, "lo": 0, name: k, "out_level": 70}, [(hz, 0.03) for hz in FREQUENCIES])
          for name in ("hi", "mid", "lo") for k in (-50, 50)],
     "distortion": [Rows(f"TONE {k}, DIST {k}", dict(tone=k, dist=k), ALL_NOTES) for k in (0, 50, 100)],
+    # These two start at the return amp's output, with "input_vpeak" there, and read the wet sound alone.
+    "delay": [Rows(f"E.LEVEL {k}", dict(level=k), WET_NOTES, at="level.out") for k in (50, 75, 100)],
+    "chorus": [Rows(f"left, E.LEVEL {k}", dict(level=k, side="left"), WET_NOTES, at="level.out") for k in (50, 70, 100)] +
+              [Rows("right, E.LEVEL 70", dict(level=70, side="right"), [(100, 0.5), (1000, 0.5), (6000, 0.5)], at="level.out")],
+    "outputs": [Rows(f"{socket}, MASTER VOLUME {k}", dict(socket=socket, master=k),
+                     [(hz, peak) for hz in FREQUENCIES for peak in (TEST_PEAK, 0.3)])
+                for socket, k in (("NORMAL", 30), ("NORMAL", 70), ("NORMAL", 100), ("LINE OUT", 70))],
 }
 
 
@@ -567,8 +723,12 @@ def write(effects, pool):
 
     def measure(job):
         effect, rows, hz, peak = job
-        circuits = chain(**{effect: rows.knobs})
-        found = harmonics(circuits, hz, peak, rows.settle)
+        circuits = circuits_of(effect, rows.knobs, hz)
+        rate = {"delay": DELAY_HZ, "chorus": CHORUS_HZ}.get(effect)
+        found = harmonics(circuits, hz, peak, rows.settle, rows.at, min(20000, rate / 2) if rate else 20000)
+        if rate:  # the circuits lost as much at every overtone as at the note
+            found = [x if x == "nan" else f"{float(x) + 20 * math.log10(hold_loss(n * hz, rate) / hold_loss(hz, rate)):.3f}"
+                     for n, x in enumerate(found, 1)]
         if not rows.twice or peak < INPUTS[-1]:
             return found
         # When every op-amp in the filter clips, the wave leans to one side and never quite settles. Which side, and how
@@ -607,7 +767,7 @@ def main():
     parser.add_argument("--write", action="store_true")
     parser.add_argument("effects", nargs="*", metavar="EFFECT")
     args = parser.parse_args()
-    known = [effect for effect, build in EFFECTS.items() if build]
+    known = [*EFFECTS, *AFTER_SEND]
     if not (args.check or args.write):
         parser.error("choose --check or --write")
     if set(args.effects) - set(known):

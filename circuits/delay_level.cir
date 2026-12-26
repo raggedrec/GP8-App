@@ -1,0 +1,15 @@
+.param level=0.5
+VP p15 0 15
+VM m15 0 -15
+C254 in a 1u
+R540 a l 33k
+R541 p15 bias 120k
+R536 bias m15 100k
+R539 bias l 100k
+R534 bias 0 100k
+ROFF91 p15 l 1.875meg
+X91b l l2 amp gain={level} most=315u
+R524 l2 0 33k
+C258 l2 out 0.1u
+R544 out 0 1meg
+R531 out 0 220k

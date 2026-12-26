@@ -1,4 +1,5 @@
-// What moves the phaser: a slow triangle wave, and a detector of how loud the sound is.
+// What moves the phaser: a slow triangle wave, and a detector of how loud the sound is, which the delay and the chorus
+// have too.
 #pragma once
 
 namespace unit {
@@ -18,15 +19,17 @@ private:
     double triangle = 0.0, direction = 1.0, before = 0.0, pin9 = 0.0;
 };
 
-// One half of the noise reduction chip, IC58, an NE572: its rectifier with the two capacitors that decide how fast it
-// rises and falls. Returns the current that sets the gain, in amps.
+// One half of a noise reduction chip, NE572: its rectifier with the two capacitors that decide how fast it rises and
+// falls, each with 10K in the chip. Returns the current that sets the gain, in amps.
 class NoiseLevel {
 public:
+    NoiseLevel(double riseSeconds, double fallSeconds) : rise(riseSeconds), fall(fallSeconds) {}
     void prepare(double rate);
     void reset() noexcept;
     double next(double volts) noexcept;
 
 private:
+    double rise, fall;
     double inputStep = 0.0, averageStep = 0.0, riseStep = 0.0, fallStep = 0.0;
     double input = 0.0, average = 0.0, held = 0.0;
 };

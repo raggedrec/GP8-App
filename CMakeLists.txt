@@ -52,8 +52,8 @@ target_link_libraries(circuit_code PUBLIC engine PRIVATE rack_warnings)
 set_target_properties(circuit_code PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # JUCE's modules have to be compiled into each program that uses them, so "unit" is a list of sources, not a library.
-set(UNIT_SOURCES unit/Compressor.cpp unit/Controls.cpp unit/Distortion.cpp unit/Effect.cpp
-    unit/Equalizer.cpp unit/Filter.cpp unit/Overdrive.cpp unit/Phaser.cpp unit/PhaserSweep.cpp unit/Rack.cpp unit/ToneChip.cpp)
+set(UNIT_SOURCES unit/Chorus.cpp unit/Compressor.cpp unit/Controls.cpp unit/Converter.cpp unit/Delay.cpp unit/Distortion.cpp unit/Effect.cpp
+    unit/Equalizer.cpp unit/ExactFilter.cpp unit/Filter.cpp unit/Outputs.cpp unit/Overdrive.cpp unit/Phaser.cpp unit/PhaserSweep.cpp unit/Rack.cpp unit/ToneChip.cpp)
 list(TRANSFORM UNIT_SOURCES PREPEND ${CMAKE_SOURCE_DIR}/)
 get_target_property(OUR_WARNINGS rack_warnings INTERFACE_COMPILE_OPTIONS)
 set_source_files_properties(${UNIT_SOURCES} PROPERTIES COMPILE_OPTIONS "${OUR_WARNINGS}")
@@ -74,13 +74,13 @@ if(BUILD_TESTING)
     include(Catch)
     catch_discover_tests(engine_tests)
 
-    set(UNIT_TESTS tests/ControlsTests.cpp tests/EffectTests.cpp tests/PlayingTests.cpp tests/ReferenceTests.cpp
+    set(UNIT_TESTS tests/ControlsTests.cpp tests/ConverterTests.cpp tests/ChorusTests.cpp tests/DelayTests.cpp tests/EffectTests.cpp tests/PlayingTests.cpp tests/ReferenceTests.cpp
         tests/RolandTests.cpp)
     set_source_files_properties(${UNIT_TESTS} PROPERTIES COMPILE_OPTIONS "${OUR_WARNINGS}")
     add_executable(unit_tests ${UNIT_TESTS})
     target_link_libraries(unit_tests PRIVATE unit_program Catch2::Catch2WithMain)
     target_compile_definitions(unit_tests PRIVATE
-        REFERENCE_DIR="${CMAKE_SOURCE_DIR}/tests/reference")
+        REFERENCE_DIR="${CMAKE_SOURCE_DIR}/tests/reference" TOOLS_DIR="${CMAKE_SOURCE_DIR}/tools")
     catch_discover_tests(unit_tests)
 endif()
 
@@ -105,21 +105,24 @@ if(BUILD_PLUGIN)
         PLUGIN_MANUFACTURER_CODE ${BRAND_ManufacturerCode}
         PLUGIN_CODE ${BRAND_PluginCode}
         FORMATS Standalone VST3 AU
+        NEEDS_MIDI_INPUT TRUE
         VST3_CATEGORIES Fx Distortion
         AU_MAIN_TYPE kAudioUnitType_Effect
         MICROPHONE_PERMISSION_ENABLED TRUE
         MICROPHONE_PERMISSION_TEXT "${BRAND_ProductName} needs your guitar input.")
-    set(PLUGIN_SOURCES plugin/PluginProcessor.cpp plugin/RackEditor.cpp plugin/DotMatrix.cpp)
+    set(PLUGIN_SOURCES plugin/PluginProcessor.cpp plugin/RackEditor.cpp plugin/DotMatrix.cpp plugin/Patch.cpp plugin/PatchBank.cpp
+        plugin/FrontPanel.cpp)
     set_source_files_properties(${PLUGIN_SOURCES} PROPERTIES COMPILE_OPTIONS "${OUR_WARNINGS}")
     target_sources(RackEight PRIVATE ${PLUGIN_SOURCES})
     target_compile_definitions(RackEight PUBLIC
         JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_JACK=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
-    juce_add_binary_data(PanelFont SOURCES plugin/fonts/Inter-SemiBold.otf)
-    set_target_properties(PanelFont PROPERTIES POSITION_INDEPENDENT_CODE ON)
-    target_link_libraries(RackEight PRIVATE unit PanelFont juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags)
+    juce_add_binary_data(PanelData SOURCES plugin/fonts/Inter-SemiBold.otf plugin/factory-patches.csv)
+    set_target_properties(PanelData PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_link_libraries(RackEight PRIVATE unit PanelData juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags)
 
     if(BUILD_TESTING)
-        set(PLUGIN_TESTS tests/ProcessorTests.cpp tests/PanelTests.cpp)
+        set(PLUGIN_TESTS tests/PatchTests.cpp tests/PatchBankTests.cpp tests/ProcessorTests.cpp
+            tests/FrontPanelTests.cpp tests/PanelTests.cpp)
         set_source_files_properties(${PLUGIN_TESTS} PROPERTIES COMPILE_OPTIONS "${OUR_WARNINGS}")
         add_executable(plugin_tests ${PLUGIN_TESTS})
         target_link_libraries(plugin_tests PRIVATE RackEight engine Catch2::Catch2WithMain)

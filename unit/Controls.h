@@ -61,6 +61,27 @@ struct EqualizerGains {
 };
 EqualizerGains equalizerGains(double hiVolts, double midVolts, double loVolts, double levelVolts);
 
+// How much quieter the sound comes back from each trip round the delay or the chorus, in dB, for F.BACK 0 to 100.
+double delayLossDb(double feedback0to100);
+double chorusLossDb(double feedback0to100);
+
+double delayVolts(double knob0to100);  // E.LEVEL and F.BACK, of the chorus too: 0 is 0 V, 100 is 5 V
+struct DelayGains {
+    double feedback, level;
+};
+DelayGains delayGains(double feedbackVolts, double levelVolts);  // the two halves of IC91, 0 to 1
+
+struct ChorusGains {
+    double feedback, left, right;
+};
+ChorusGains chorusGains(double feedbackVolts, double levelVolts);  // IC83, and half of IC82, 0 to 1
+double chorusHz(double rate0to100);              // how often the chorus moves there and back
+double chorusDepthMs(double depth0to100);        // how far
+double chorusPreDelayMs(double preDelay0to100);  // and what it is added to
+
+double masterVolts(double master0to100);  // 0 is 0 V, 100 is 5 V
+double masterGain(double masterVolts);    // of IC80, M5207L, like the filter's sweep chip. It turns the signal over
+
 // How quickly a control voltage follows its knob, given the resistors that load it.
 constexpr double controlSeconds(double loadOhms) { return 4.7e-6 / (1.0 / 4.7e3 + 1.0 / loadOhms); }  // page 10
 

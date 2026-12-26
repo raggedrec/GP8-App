@@ -1,0 +1,17 @@
+* The filter after the delay's converter, with its transistors. The app solves it ahead of time, in unit/ExactFilter.cpp.
+VP p15 0 15
+VM m15 0 -15
+C237 in a0 1u
+R511 a0 0 330k
+R510 a0 a1 10k
+C236 a1 e1 0.0018u
+R509 a1 b1 10k
+C235 b1 0 0.001u
+Q42 p15 b1 e1 C2458
+R508 e1 m15 10k
+R507 e1 a2 10k
+C234 a2 out 0.0047u
+R506 a2 b2 10k
+C233 b2 0 150p
+Q41 p15 b2 out C2458
+R505 out m15 10k

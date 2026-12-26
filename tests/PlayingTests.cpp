@@ -76,15 +76,52 @@ TEST_CASE("sounds the same at any sample rate") {
     }
 }
 
+// A headset with its microphone in use runs at 16,000 or 24,000 Hz, slower than the digital chips in the rack.
+TEST_CASE("silent when nothing is played, at any sample rate") {
+    unit::Knobs all;
+    all.filter.on = all.compressor.on = all.overdrive.on = all.distortion.on = all.phaser.on = all.equalizer.on = true;
+    all.delay = {true, 100, 300, 50};
+    all.chorus = {true, 38, 58, 100, 35, 50};
+    for (const double rate : {8000.0, 11025.0, 16000.0, 22050.0, 24000.0, 32000.0, 44100.0, 48000.0, 96000.0, 192000.0}) {
+        CAPTURE(rate);
+        Rig rig(all, rate);
+        const auto out = rig.play(3.0, [](double) { return 0.0; });
+        CHECK(toDb(rms(out)) < -90.0);
+        CHECK(toDb(rms(rig.right)) < -90.0);
+        CHECK(rig.rack.unsolvedSamples() == 0);
+    }
+}
+
 TEST_CASE("sounds the same at any buffer size") {
-    const auto play = [](int block) {
-        Rig rig(only(OverdriveKnobs{true, 50, 50, true}), 48000.0, 128);  // the host promises 128
+    unit::Knobs before, after;
+    before.filter = {true, 60, 40, 50, true};
+    before.compressor = {true, 50, 60};
+    before.overdrive = {true, 50, 50, true};
+    before.distortion = {true, 50, 50};
+    before.phaser = {true, 70, 80, 50};
+    before.equalizer = {true, 10, -5, 5, 80};
+    before.delay = {true, 80, 60, 60};
+    before.chorus = {true, 70, 80, 100, 20, 50};
+    after = before;
+    after.filter.up = false;
+    after.overdrive = {true, 80, 90, false};
+    after.phaser.rate = 90;
+    after.delay = {true, 60, 90, 40};
+    after.chorus = {true, 40, 30, 80, 60, 20};
+    after.masterVolume = 55;
+    after.socket = unit::Socket::lineOut;
+    const auto play = [&](int block) {
+        Rig rig(before, 48000.0, 128);  // the host promises 128
         rig.block = block;
         // Knobs and switches move mid-note, at a moment every buffer size can hit.
-        auto out = rig.play(0.25, sine(196, 0.05));
-        rig.rack.setKnobs(only(OverdriveKnobs{true, 80, 90, false}));
-        const auto rest = rig.play(0.75, sine(196, 0.05));
-        out.insert(out.end(), rest.begin(), rest.end());
+        std::vector<double> out;
+        const auto keep = [&](const std::vector<double>& left) {
+            out.insert(out.end(), left.begin(), left.end());
+            out.insert(out.end(), rig.right.begin(), rig.right.end());
+        };
+        keep(rig.play(0.25, sine(196, 0.05)));
+        rig.rack.setKnobs(after);
+        keep(rig.play(0.75, sine(196, 0.05)));
         return out;
     };
     const auto expected = play(128);
@@ -242,6 +279,10 @@ TEST_CASE("everything on, played hard, is solved from start to end") {
             k.distortion = {on(), anywhere(), anywhere()};
             k.phaser = {on(), anywhere(), anywhere(), anywhere()};
             k.equalizer = {on(), band(), band(), band(), anywhere()};
+            k.delay = {on(), anywhere(), static_cast<int>(random() % 1001), anywhere()};
+            k.chorus = {on(), anywhere(), anywhere(), anywhere(), anywhere(), anywhere()};
+            k.masterVolume = anywhere();
+            k.socket = either() ? unit::Socket::output : unit::Socket::lineOut;
             return k;
         };
         Rig rig(somewhere());
@@ -250,5 +291,26 @@ TEST_CASE("everything on, played hard, is solved from start to end") {
             REQUIRE(rig.rack.unsolvedSamples() == 0);
             rig.rack.setKnobs(somewhere());
         }
+    }
+}
+
+TEST_CASE("no click: MASTER VOLUME, and OUTPUT to LINE OUT") {
+    auto quiet = allOff(unit::Socket::output), loud = quiet, line = quiet;
+    quiet.masterVolume = 10;
+    loud.masterVolume = 100;
+    line.socket = unit::Socket::lineOut;
+    checkNoClick(quiet, loud);
+    checkNoClick(loud, quiet);
+    checkNoClick(allOff(unit::Socket::output), line);
+    checkNoClick(line, allOff(unit::Socket::output));
+}
+
+TEST_CASE("MASTER VOLUME at 0 is silent") {
+    for (const auto socket : {unit::Socket::output, unit::Socket::lineOut}) {
+        auto knobs = allOff(socket);
+        knobs.masterVolume = 0;
+        Rig rig(knobs);
+        rig.play(0.5, sine(1000, 0.3));
+        CHECK(toDb(rms(rig.play(0.1, sine(1000, 0.3)))) < -80.0);
     }
 }

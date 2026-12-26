@@ -1,0 +1,16 @@
+C19 in p 0.0015u
+R18 in m 27k
+R19 m p 27k
+R17 m q 5.6k
+C20 q 0 0.068u
+X2a p n o opamp
+R11 o n 47k
+C12 o n 0.001u
+R8 n r 22k
+C11 r 0 0.1u
+R7 n s 22k
+C10 s 0 0.0047u
+R16 o d 1k
+C21 d e 10u
+C24 e out 10u
+R15 out 0 100k
