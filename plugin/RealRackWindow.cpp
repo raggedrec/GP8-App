@@ -109,7 +109,7 @@ RealRackWindow::RealRackWindow(std::unique_ptr<RackPorts> rackPorts, juce::File 
     text.setMinimumHorizontalScale(1.0f);
     go.onClick = [this] { rack.busy() ? end(kStopped) : start(); };
     files.onClick = [this] { latest.revealToUser(); };
-    setSize(560, 340);
+    setSize(560, 370);
     listPorts();
     show();
     startTimerHz(60);

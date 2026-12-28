@@ -255,7 +255,7 @@ struct Window {
         auto& label = part<juce::Label>("text");
         const auto area = label.getBorderSize().subtractedFrom(label.getLocalBounds()).toFloat();
         juce::AttributedString words;
-        words.append(label.getText(), label.getFont());
+        words.append(label.getText(), label.getFont().withHorizontalScale(1.15f));  // other computers have wider letters
         juce::TextLayout layout;
         layout.createLayout(words, area.getWidth());
         // One line to spare, as the label may break the lines elsewhere.
