@@ -1,8 +1,13 @@
 # Trying Rack Eight
 
-Version 0.4.1 is the whole rack: all eight effects, the front panel with its keys and dial, the 128 factory patches, your own patches, and pedals. "Rack Eight" is a placeholder name.
+Version 0.5.0 is the whole rack: all eight effects, the front panel with its keys and dial, the 128 factory patches, your own patches, and pedals. "Rack Eight" is a placeholder name.
 
-**New since 0.4.0:** the app's window with ALL KNOBS open also fits a narrow screen. Nothing else has changed.
+**New since 0.4.1:**
+
+- **Do you own the original rack?** The app can now copy its 128 patches to your computer. It changes nothing on the rack. See section 9.
+- In a music program, a switch such as an effect's ON/OFF is always fully on or off after a song opens. The sound was right before, but the value was not always.
+
+**New since 0.4.0:** the app's window with ALL KNOBS open also fits a narrow screen.
 
 **New since 0.3.0:**
 
@@ -15,30 +20,14 @@ Songs you made with an earlier version open with the sound they had. Their patch
 
 **Use headphones the first time.** The app starts MUTED every time you open it, so nothing can howl before you are ready.
 
-## 1. Download
+## 1. What is in this folder
 
-1. Open <https://github.com/raggedrec/GP8-App/actions/workflows/apps.yml> while signed in to GitHub.
-2. Click the newest line with a green tick.
-3. At the bottom, under **Artifacts**, click `RackEight-mac.zip` or `RackEight-windows.zip`. GitHub deletes these after 90 days.
-4. Unzip it.
+| | |
+|---|---|
+| Mac | **Rack Eight.app** is the app. **Rack Eight.component** and **Rack Eight.vst3** are the plugin, for music programs |
+| Windows | **Rack Eight.exe** is the app. **Rack Eight.vst3** is the plugin, for music programs |
 
-**No new version there, or GitHub's free minutes used up? Build it on your own Mac.** It is free, and takes a while the first time.
-
-1. Open **Terminal**, paste this and follow what it says:
-
-   ```bash
-   xcode-select --install
-   ```
-
-2. Get CMake from <https://cmake.org/download> (the macOS `.dmg`) and drag it into Applications.
-3. On the project's GitHub page click **Code**, then **Download ZIP**, and unzip it.
-4. Quit Rack Eight and your music program. In Terminal type `cd`, a space, drag the unzipped folder in and press return. Then paste this:
-
-   ```bash
-   bash tools/build_on_mac.sh
-   ```
-
-It tests everything first and installs nothing if a test fails. Then it puts the app and both plugins in place, instead of older ones, so go straight to section 3. It also prints how much of a core the rack needs on your Mac.
+You need only the app to play. If you have an older version, quit it and put these files in place of the old ones. Your own patches stay.
 
 ## 2. Install
 
@@ -218,3 +207,33 @@ If you hear crackling, choose a 256-sample buffer first. If that does not help, 
 - **The equalizer makes the sound a little quieter,** about 5 dB, even with every band at 0 and OUT LEVEL at 100. The original's circuit does the same.
 - **Jumping OUT LEVEL from one end to the other gives a soft thump,** again as in the original's circuit. Turning it by hand does not.
 - Nobody has compared this with a real unit by ear yet. A few recordings from one would settle the estimates.
+
+## 9. Back up a real rack
+
+Only for owners of the original rack. The app asks it for its 128 patches and saves them on your computer. **Nothing on the rack changes:** the app only sends questions. This has not been tried on a real one yet, so yours may be the first.
+
+**Connect it:**
+
+1. You need a MIDI interface with an IN and an OUT. Connect the rack's MIDI OUT to the interface's IN, and the rack's MIDI IN to the interface's OUT.
+2. Set the switch on the back of the rack to **MIDI IN**. Its own foot controller does not work while the switch is there, so put it back afterwards.
+3. Switch the rack on.
+
+**Copy the patches:**
+
+1. Open the app, not the plugin. Click **ALL KNOBS**, then **BACK UP A REAL RACK**.
+2. Choose your interface in both lists. If it is the only one, it is chosen already.
+3. Press **START**. The app finds the rack's MIDI channel by itself, and the copy takes about 15 seconds.
+4. When it says `All 128 patches are saved.`, click **SHOW THE FILES**.
+
+**If the rack does not answer,** check the cables: OUT goes to IN, both ways. Or leave the window open and send the patches from the rack: press MIDI, turn the dial to BULK DUMP, press VALUE, turn to ALL, press MIDI, then WRITE.
+
+Each copy has a folder of its own, named after the date and time:
+
+| | |
+|---|---|
+| `patches.syx` | All 128 patches. Any program for MIDI "SysEx" files can read it. It is only there if every patch arrived whole |
+| `log.txt` | Everything the app and the rack said to each other |
+
+Please send me both files, also if it did not work: the log shows why.
+
+The app cannot send patches back to the rack yet. That comes next.
