@@ -1,5 +1,5 @@
 // The real rack's messages, against the examples worked out from its manual by hand.
-#include "plugin/RackMessages.h"
+#include "tests/FakeRack.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -22,31 +22,6 @@ std::string hexOf(const juce::MidiMessage& m) {
 const char* const kTuneUp =  // A-1-1 as the factory made it
     "F0 41 00 13 12 40 00 0E 02 32 32 32 64 64 64 32 32 00 32 32 32 32 32 46 3C 2F 49 4A 01 7B 39 34 28 4B 64 3E 13 00 00 00 "
     "54 75 6E 65 20 55 70 3F 20 20 20 20 20 20 20 20 00 7B F7";
-
-// An answer with a right checksum.
-juce::MidiMessage answer(int address, const std::vector<int>& data, int channel = 1) {
-    std::vector<juce::uint8> bytes{0xF0, 0x41, static_cast<juce::uint8>(channel - 1), 0x13, 0x12,
-                                   static_cast<juce::uint8>(address >> 7), static_cast<juce::uint8>(address & 0x7F)};
-    int sum = bytes[5] + bytes[6];
-    for (const int value : data) {
-        bytes.push_back(static_cast<juce::uint8>(value));
-        sum += value;
-    }
-    bytes.push_back(static_cast<juce::uint8>((128 - sum % 128) % 128));
-    bytes.push_back(0xF7);
-    return {bytes.data(), static_cast<int>(bytes.size())};
-}
-
-// All 128, with bytes that differ from place to place, also where the app has no setting of its own.
-RackImages strangeImages() {
-    RackImages images;
-    for (size_t slot = 0; slot < images.size(); ++slot) {
-        for (size_t i = 0; i < images[slot].bytes.size(); ++i)
-            images[slot].bytes[i] = static_cast<std::uint8_t>((slot * 37 + i * 11 + slot * i) % 128);
-        images[slot].seen.set();
-    }
-    return images;
-}
 
 float valueOf(const Patch& patch, const std::string& id) {
     for (size_t i = 0; i < kControls.size(); ++i)
@@ -120,7 +95,7 @@ TEST_CASE("an answer in any pieces fills the patch") {
     for (int i = 0; i < kPatchBytes; ++i) {
         CHECK_FALSE(images[90].whole());
         const int at = i * 7 % kPatchBytes;  // each once, in a mixed order
-        const auto heard = answerIn(answer(address + at, {wanted.bytes[static_cast<size_t>(at)]}));
+        const auto heard = answerIn(rackAnswer(address + at, {wanted.bytes[static_cast<size_t>(at)]}));
         REQUIRE(heard.has_value());
         place(images, *heard);
     }
@@ -129,7 +104,7 @@ TEST_CASE("an answer in any pieces fills the patch") {
 }
 
 TEST_CASE("the sound of the moment is not a stored patch") {
-    const auto heard = answerIn(answer(0, std::vector<int>(50, 1)));
+    const auto heard = answerIn(rackAnswer(0, std::vector<int>(50, 1)));
     REQUIRE(heard.has_value());
     RackImages images;
     place(images, *heard);
