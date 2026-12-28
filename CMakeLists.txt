@@ -111,7 +111,7 @@ if(BUILD_PLUGIN)
         MICROPHONE_PERMISSION_ENABLED TRUE
         MICROPHONE_PERMISSION_TEXT "${BRAND_ProductName} needs your guitar input.")
     set(PLUGIN_SOURCES plugin/PluginProcessor.cpp plugin/RackEditor.cpp plugin/DotMatrix.cpp plugin/Patch.cpp plugin/PatchBank.cpp
-        plugin/FrontPanel.cpp)
+        plugin/FrontPanel.cpp plugin/RackMessages.cpp plugin/RealRack.cpp plugin/RealRackWindow.cpp)
     set_source_files_properties(${PLUGIN_SOURCES} PROPERTIES COMPILE_OPTIONS "${OUR_WARNINGS}")
     target_sources(RackEight PRIVATE ${PLUGIN_SOURCES})
     target_compile_definitions(RackEight PUBLIC
@@ -122,7 +122,8 @@ if(BUILD_PLUGIN)
 
     if(BUILD_TESTING)
         set(PLUGIN_TESTS tests/PatchTests.cpp tests/PatchBankTests.cpp tests/ProcessorTests.cpp
-            tests/FrontPanelTests.cpp tests/PanelTests.cpp)
+            tests/FrontPanelTests.cpp tests/PanelTests.cpp tests/RackMessagesTests.cpp
+            tests/RealRackTests.cpp)
         set_source_files_properties(${PLUGIN_TESTS} PROPERTIES COMPILE_OPTIONS "${OUR_WARNINGS}")
         add_executable(plugin_tests ${PLUGIN_TESTS})
         target_link_libraries(plugin_tests PRIVATE RackEight engine Catch2::Catch2WithMain)

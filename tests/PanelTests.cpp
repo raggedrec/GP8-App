@@ -627,6 +627,11 @@ TEST_CASE("there is no mute button inside another program") {
     CHECK(panel.find("mute") == nullptr);
 }
 
+TEST_CASE("a plugin does not offer to back up a real rack") {
+    OpenPanel panel;
+    CHECK(panel.find("real_rack") == nullptr);
+}
+
 #if JUCE_LINUX  // elsewhere, opening the app's sound input could stop to ask for permission
 TEST_CASE("the app starts muted, even if it was live when last closed") {
     const juce::ScopedJuceInitialiser_GUI juce;
@@ -641,6 +646,21 @@ TEST_CASE("the app starts muted, even if it was live when last closed") {
     CHECK_FALSE(static_cast<bool>(app.getMuteInputValue().getValue()));
     panel.click("mute");
     CHECK(static_cast<bool>(app.getMuteInputValue().getValue()));
+}
+
+TEST_CASE("the app offers to back up a real rack") {
+    const juce::ScopedJuceInitialiser_GUI juce;
+    juce::PropertySet settings;
+    juce::StandalonePluginHolder app(&settings, false);
+    Panel panel(dynamic_cast<RackProcessor&>(*app.processor));
+    panel.click("all_knobs");
+    panel.click("real_rack");
+    auto* window = dynamic_cast<juce::DialogWindow*>(juce::Component::getCurrentlyModalComponent());
+    REQUIRE(window != nullptr);
+    CHECK(window->getName() == "Back up a real rack");
+    CHECK(window->getContentComponent()->findChildWithID("go") != nullptr);
+    window->exitModalState(0);
+    delete window;
 }
 
 TEST_CASE("the app opens on A-1-1") {

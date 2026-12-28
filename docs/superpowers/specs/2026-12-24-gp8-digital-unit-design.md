@@ -21,9 +21,20 @@ The owner has no GP-8, so Roland's circuit diagrams set the target and the owner
 
 ### Not included
 
-- **Anything that edits, controls, backs up or talks to a real GP-8.** No connection to hardware, no patch transfer in Roland's format. An earlier proposal included that patch transfer; it is removed. **[asked]**
 - Amp or speaker-cabinet simulation, and reverb. The rack had none. **[my call]**
 - Send/Return and the two External Control outputs, which only drive physical jacks. **[my call]**
+
+### Working with a real rack
+
+**[asked 2026-12-28]** At first the owner had left out everything that talks to a real GP-8. Now the app should also back up, fill and edit one. It comes in three versions, and a friend of the owner tries each one on a real unit:
+
+| Version | What it adds | What it sends to the rack |
+|---|---|---|
+| 0.5.0 | Backs up all 128 patches to a file | Only questions |
+| 0.6.0 | The rack's patches in the app, and patches from the app to the rack, one or all | Patches, after a backup |
+| 0.7.0 | Live editing: a knob in the app changes the rack at once. Changing patches on one side changes the other | The sound of the moment |
+
+Only the app does this, not the plugins. The front panel stays as it was, without the rack's BULK DUMP page. The rack's messages are in `docs/superpowers/plans/2026-12-28-real-rack-1-backup.md`.
 
 ### What would make this a failure even if it works
 
