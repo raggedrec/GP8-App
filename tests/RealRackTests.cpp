@@ -1,10 +1,12 @@
-// Copying the patches of a pretend rack. Time is only a number here.
-#include "plugin/RealRack.h"
+// Copying the patches of a pretend rack, first without the window and then with it. Time is only a number here.
+#include "plugin/PatchBank.h"
+#include "plugin/RealRackWindow.h"
 #include "tests/FakeRack.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdlib>
+#include <map>
 
 namespace {
 
@@ -185,6 +187,307 @@ TEST_CASE("stop and start begin a new copy") {
     CHECK(session.app.state() == State::done);
     CHECK(session.app.images() == session.rack.images);
 }
+
+namespace {
+
+using Port = juce::MidiDeviceInfo;
+
+// What a MIDI interface with a pretend rack behind it looks like from the window. It outlives the window.
+struct Cable {
+    FakeRack rack;
+    double now = 1000.0;
+    juce::Array<juce::MidiDeviceInfo> from{Port{"Interface", "in 1"}}, to{Port{"Interface", "out 1"}};
+    bool taken = false;  // by another program
+    juce::String openedFrom, openedTo;
+    std::function<void(const juce::MidiMessage&)> heard;
+};
+
+struct FakePorts : RackPorts {
+    Cable& cable;
+    explicit FakePorts(Cable& c) : cable(c) {}
+    juce::Array<juce::MidiDeviceInfo> from() override { return cable.from; }
+    juce::Array<juce::MidiDeviceInfo> to() override { return cable.to; }
+    bool open(const juce::String& f, const juce::String& t, std::function<void(const juce::MidiMessage&)> h) override {
+        if (cable.taken)
+            return false;
+        cable.openedFrom = f;
+        cable.openedTo = t;
+        cable.heard = std::move(h);
+        return true;
+    }
+    void send(const juce::MidiMessage& message) override {
+        REQUIRE(cable.heard != nullptr);
+        cable.rack.hear(message, cable.now);
+    }
+    void close() override { cable.heard = nullptr; }
+    double now() override { return cable.now; }
+};
+
+struct Window {
+    juce::ScopedJuceInitialiser_GUI juce;
+    Cable cable;
+    juce::File folder = PatchBank::file().getSiblingFile("Real rack");
+    std::unique_ptr<RealRackWindow> window = std::make_unique<RealRackWindow>(std::make_unique<FakePorts>(cable), folder);
+
+    template <typename Part>
+    Part& part(const juce::String& id) {
+        auto* found = dynamic_cast<Part*>(window->findChildWithID(id));
+        INFO(id);
+        REQUIRE(found != nullptr);
+        return *found;
+    }
+    std::string text() { return part<juce::Label>("text").getText().toStdString(); }
+    std::string go() { return part<juce::Button>("go").getButtonText().toStdString(); }
+    void press() { part<juce::Button>("go").onClick(); }
+    void wait(double seconds) {
+        for (const double end = cable.now + seconds * 1000.0; cable.now < end; cable.now += 1000.0 / 60.0) {
+            for (const auto& message : cable.rack.arriving(cable.now))
+                if (cable.heard != nullptr)
+                    cable.heard(message);
+            window->timerCallback();
+        }
+    }
+    juce::Array<juce::File> saved(const juce::String& name) {
+        return folder.findChildFiles(juce::File::findFiles, true, name);
+    }
+    // Whether all of the text can be read, in the font and the place it has.
+    bool textFits() {
+        auto& label = part<juce::Label>("text");
+        const auto area = label.getBorderSize().subtractedFrom(label.getLocalBounds()).toFloat();
+        juce::AttributedString words;
+        words.append(label.getText(), label.getFont());
+        juce::TextLayout layout;
+        layout.createLayout(words, area.getWidth());
+        // One line to spare, as the label may break the lines elsewhere.
+        return window->getLocalBounds().contains(label.getBounds()) &&
+               layout.getHeight() + label.getFont().getHeight() <= area.getHeight();
+    }
+};
+
+}  // namespace
+
+TEST_CASE("a real rack is backed up by clicking") {
+    Window w;
+    CHECK(w.text().starts_with("Copies the rack's 128 patches to this computer. Nothing on the rack changes."));
+    CHECK(w.go() == "START");
+    CHECK_FALSE(w.part<juce::Button>("files").isVisible());
+    CHECK(w.textFits());
+    w.cable.rack.channel = 9;
+    w.press();
+    w.wait(0.1);
+    CHECK(w.text() == "Looking for the rack...");
+    CHECK(w.go() == "STOP");
+    CHECK(w.cable.openedFrom == "in 1");
+    CHECK(w.cable.openedTo == "out 1");
+    CHECK_FALSE(w.part<juce::ComboBox>("from").isEnabled());
+    w.wait(6.0);
+    CHECK(w.text().starts_with("Copying patch "));
+    CHECK(w.text().find(" of 128: A-") != std::string::npos);
+    w.wait(20.0);
+    CHECK(w.text() == "All 128 patches are saved.");
+    CHECK(w.go() == "START");
+    CHECK(w.cable.heard == nullptr);
+    CHECK(w.part<juce::ComboBox>("from").isEnabled());
+    CHECK(w.part<juce::Button>("files").isVisible());
+
+    REQUIRE(w.saved("patches.syx").size() == 1);
+    juce::MemoryBlock backup;
+    REQUIRE(w.saved("patches.syx")[0].loadFileAsData(backup));
+    CHECK(imagesIn(backup) == w.cable.rack.images);
+    REQUIRE(w.saved("log.txt").size() == 1);
+    const auto log = w.saved("log.txt")[0].loadFileAsString();
+    for (const char* words : {"Rack Eight", "Interface", "channel 9", "All 128 patches are saved.", "OUT  F0 41 08 13 11 40 00"}) {
+        INFO(words);
+        CHECK(log.contains(words));
+    }
+
+    w.press();  // again, at once
+    w.wait(20.0);
+    CHECK(w.saved("patches.syx").size() == 2);
+}
+
+TEST_CASE("half a copy of the rack is never saved as a backup") {
+    Window w;
+    w.cable.rack.silentAfter = 40;  // as when the interface is unplugged
+    w.press();
+    w.wait(20.0);
+    CHECK(w.text() == "Only 40 of 128 patches arrived, then the rack fell silent. No backup was saved. Press START to try again.");
+    CHECK(w.go() == "START");
+    CHECK(w.textFits());
+    CHECK(w.saved("patches.syx").isEmpty());
+    CHECK(w.saved("log.txt").size() == 1);
+    w.cable.from.clear();
+    w.cable.to.clear();
+    w.wait(1.5);
+    CHECK(w.text().find("No backup was saved.") != std::string::npos);  // still
+    CHECK(w.text().find("This computer sees no MIDI interface.") != std::string::npos);
+    CHECK(w.textFits());
+}
+
+TEST_CASE("a rack that answers nothing can send its patches by hand") {
+    Window w;
+    w.cable.rack.answers = false;
+    w.press();
+    w.wait(6.0);
+    CHECK(w.text().starts_with("The rack does not answer."));
+    CHECK(w.text().find("turn to BULK DUMP") != std::string::npos);
+    CHECK(w.textFits());
+    CHECK(w.go() == "STOP");
+    w.cable.rack.dump(w.cable.now);
+    w.wait(1.0);
+    CHECK(w.text().starts_with("Copying patch "));
+    w.wait(10.0);
+    CHECK(w.text() == "All 128 patches are saved.");
+}
+
+TEST_CASE("stopping the copy closes the ports and keeps the log") {
+    Window w;
+    w.press();
+    w.wait(3.0);
+    w.press();
+    CHECK(w.text() == "Stopped. No backup was saved.");
+    CHECK(w.go() == "START");
+    CHECK(w.cable.heard == nullptr);
+    CHECK(w.saved("log.txt").size() == 1);
+    CHECK(w.saved("patches.syx").isEmpty());
+
+    w.press();
+    w.wait(3.0);
+    w.window.reset();
+    CHECK(w.cable.heard == nullptr);
+    CHECK(w.saved("log.txt").size() == 2);
+}
+
+TEST_CASE("the lists of MIDI ports follow what is plugged in") {
+    Window w;
+    auto &from = w.part<juce::ComboBox>("from"), &to = w.part<juce::ComboBox>("to");
+    CHECK(from.getText() == "Interface");  // the only one is chosen already
+    CHECK(to.getText() == "Interface");
+
+    w.cable.from.clear();
+    w.cable.to.clear();
+    w.wait(1.5);
+    CHECK(from.getNumItems() == 0);
+    CHECK(w.text() == "This computer sees no MIDI interface. Plug it in and it will show up here.");
+    CHECK_FALSE(w.part<juce::Button>("go").isEnabled());
+
+    w.cable.from = {Port{"Keyboard", "in 7"}, Port{"Interface", "in 1"}};
+    w.cable.to = {Port{"Interface", "out 1"}};
+    w.wait(1.5);
+    CHECK(from.getNumItems() == 2);
+    CHECK(from.getSelectedItemIndex() == -1);
+    CHECK(to.getText() == "Interface");
+    REQUIRE(w.part<juce::Button>("go").isEnabled());
+    w.press();
+    CHECK(w.text() == "Choose a MIDI port in both lists first.");
+    CHECK(w.go() == "START");
+    from.setSelectedItemIndex(1, juce::sendNotificationSync);
+    w.cable.from.insert(0, Port{"Drums", "in 8"});
+    w.wait(1.5);
+    CHECK(from.getNumItems() == 3);
+    CHECK(from.getText() == "Interface");  // still
+    w.press();
+    CHECK(w.cable.openedFrom == "in 1");
+}
+
+TEST_CASE("the window says when it cannot use a port or save a file") {
+    Window w;
+    w.cable.taken = true;
+    w.press();
+    w.wait(0.1);
+    CHECK(w.text() == "Another program is using that MIDI port. Quit it and try again.");
+    CHECK(w.go() == "START");
+    CHECK(w.textFits());
+    w.cable.taken = false;
+    REQUIRE(w.folder.replaceWithText("a file where the folder should be"));
+    w.press();
+    w.wait(20.0);
+    CHECK(w.text() == "The patches came over, but the file could not be saved.");
+    CHECK_FALSE(w.part<juce::Button>("files").isVisible());
+}
+
+TEST_CASE("everything in the rack's window has a name for screen readers, and none is Roland's") {
+    Window w;
+    CHECK(w.part<juce::ComboBox>("from").getTitle() == "MIDI from the rack");
+    CHECK(w.part<juce::ComboBox>("to").getTitle() == "MIDI to the rack");
+    for (auto* child : w.window->getChildren()) {
+        const auto words = child->getName() + child->getTitle() + child->getDescription();
+        CHECK_FALSE(words.containsIgnoreCase("roland"));
+    }
+}
+
+#if JUCE_MAC || JUCE_LINUX  // only these can make MIDI ports of their own
+constexpr const char* kTestPort = "Rack Eight test";
+
+// The rack's end of the cables, in a program of its own. Ends when no question has come for a while.
+TEST_CASE("plays a rack on real MIDI ports", "[.playrack]") {
+    const juce::ScopedJuceInitialiser_GUI juce;
+    struct Far : juce::MidiInputCallback {
+        juce::CriticalSection lock;
+        FakeRack rack;
+        double heardAt = juce::Time::getMillisecondCounterHiRes();
+        void handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage& message) override {
+            const juce::ScopedLock us(lock);
+            heardAt = juce::Time::getMillisecondCounterHiRes();
+            rack.hear(message, heardAt);
+        }
+    } far;
+    far.rack.channel = 2;
+    const auto in = juce::MidiInput::createNewDevice(kTestPort, &far);
+    const auto out = juce::MidiOutput::createNewDevice(kTestPort);
+    REQUIRE((in != nullptr && out != nullptr));
+    in->start();
+    for (bool wanted = true; wanted; juce::Thread::sleep(2)) {
+        const juce::ScopedLock us(far.lock);
+        const double now = juce::Time::getMillisecondCounterHiRes();
+        for (const auto& answer : far.rack.arriving(now))
+            out->sendMessageNow(answer);
+        wanted = now - far.heardAt < 5000.0;
+    }
+}
+
+// By hand: plugin_tests "[.midi]" copies that rack through the computer's own MIDI, in half a minute of real time.
+TEST_CASE("backs up a rack over real MIDI ports", "[.midi]") {
+    juce::ChildProcess far;
+    REQUIRE(far.start(juce::StringArray{
+        juce::File::getSpecialLocation(juce::File::currentExecutableFile).getFullPathName(), "[.playrack]"}));
+    juce::Thread::sleep(1500);
+    const juce::ScopedJuceInitialiser_GUI juce;
+    juce::AudioDeviceManager app;
+    const auto folder = PatchBank::file().getSiblingFile("Real rack");
+    for (const bool alreadyOpen : {false, true}) {  // in the app, for pedals
+        INFO("the app has the port open already: " << alreadyOpen);
+        for (const auto& port : juce::MidiInput::getAvailableDevices())
+            if (port.name == kTestPort)
+                app.setMidiInputDeviceEnabled(port.identifier, alreadyOpen);
+        RealRackWindow window(computersPorts(app), folder);
+        for (const char* id : {"from", "to"}) {
+            auto& box = dynamic_cast<juce::ComboBox&>(*window.findChildWithID(id));
+            for (int i = 0; i < box.getNumItems(); ++i)
+                if (box.getItemText(i) == kTestPort)
+                    box.setSelectedItemIndex(i, juce::dontSendNotification);
+            REQUIRE(box.getText() == kTestPort);  // never any other: there may be real instruments
+        }
+        auto& go = dynamic_cast<juce::Button&>(*window.findChildWithID("go"));
+        const double from = juce::Time::getMillisecondCounterHiRes();
+        go.onClick();
+        while (go.getButtonText() == "STOP" && juce::Time::getMillisecondCounterHiRes() - from < 30000.0) {
+            juce::Thread::sleep(16);
+            window.timerCallback();
+        }
+        WARN("took " << (juce::Time::getMillisecondCounterHiRes() - from) / 1000.0 << " seconds");
+        CHECK(dynamic_cast<juce::Label&>(*window.findChildWithID("text")).getText() == "All 128 patches are saved.");
+        const auto files = folder.findChildFiles(juce::File::findFiles, true, "patches.syx");
+        REQUIRE(files.size() == (alreadyOpen ? 2 : 1));
+        for (const auto& file : files) {
+            juce::MemoryBlock backup;
+            REQUIRE(file.loadFileAsData(backup));
+            CHECK(imagesIn(backup) == strangeImages());
+        }
+    }
+    CHECK(far.waitForProcessToFinish(10000));
+}
+#endif
 
 // By hand: RACK_EIGHT_BACKUP=patches.syx plugin_tests "[.backup]" lists what differs from the factory's charts.
 TEST_CASE("compares a backup of a real rack with the factory's patches", "[.backup]") {

@@ -3,6 +3,7 @@
 #include "plugin/Branding.h"
 #include "plugin/DotMatrix.h"
 #include "plugin/FrontPanel.h"
+#include "plugin/RealRackWindow.h"
 
 #include <BinaryData.h>
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -763,16 +764,43 @@ private:
         addKnob("master_volume", "MASTER VOLUME", kRightCentre, kFirstRow, "MASTER VOLUME");
         addButton(restore, "restore", "Restore factory patches", "Puts back all 128. A copy of your own stays on the computer",
                   {kRightCentre - 74, kFirstRow + 2 * kRowHeight + 34, 148, 46});
-        restore.setClickingTogglesState(false);
-        restore.draw = [](auto& g, auto area, auto& b) {
+        drawPlain(restore);
+        restore.onClick = [this] { restoreClicked(); };
+        restoreSays("RESTORE FACTORY PATCHES", 0);
+        addRealRackButton();
+    }
+
+    // Only the app has this. Not every music program passes such messages on.
+    void addRealRackButton() {
+        auto* app = appAround(rack);
+        if (app == nullptr)
+            return;
+        addButton(realRack, "real_rack", "Back up a real rack", "Copies all 128 patches from the rack to this computer, over MIDI",
+                  {kRightCentre - 74, kFirstRow + kRowHeight + 34, 148, 46});
+        drawPlain(realRack);
+        realRack.setButtonText("BACK UP A REAL RACK");
+        realRack.onClick = [this, app] {
+            juce::DialogWindow::LaunchOptions window;
+            window.content.setOwned(new RealRackWindow(computersPorts(app->deviceManager),
+                                                       PatchBank::file().getSiblingFile("Real rack")));
+            window.dialogTitle = "Back up a real rack";
+            window.dialogBackgroundColour = window.content->findColour(juce::ResizableWindow::backgroundColourId);
+            window.componentToCentreAround = this;
+            window.useNativeTitleBar = true;
+            window.resizable = false;
+            window.launchAsync();
+        };
+    }
+
+    static void drawPlain(PanelButton& button) {
+        button.setClickingTogglesState(false);
+        button.draw = [](auto& g, auto area, auto& b) {
             g.setColour(juce::Colour(b.isOver() ? 0xff383838 : 0xff282828));
             g.fillRoundedRectangle(area, 4.0f);
             g.setColour(kLettering);
             g.setFont(lettering(12.0f, 0.03f));
             g.drawFittedText(b.getButtonText(), area.toNearestInt().reduced(14, 4), juce::Justification::centred, 2, 1.0f);
         };
-        restore.onClick = [this] { restoreClicked(); };
-        restoreSays("RESTORE FACTORY PATCHES", 0);
     }
 
     void addSection(const Section& section) {
@@ -894,7 +922,7 @@ private:
     Lamp groupA{"A"}, groupB{"B"};
     EndlessDial dial;
     std::array<PanelButton, 16> keys;
-    PanelButton power, socket, output, mute, allKnobs, restore;
+    PanelButton power, socket, output, mute, allKnobs, restore, realRack;
     std::vector<std::unique_ptr<PanelButton>> switches;
     Dial inputLevel;
     std::vector<std::unique_ptr<Dial>> knobs;
